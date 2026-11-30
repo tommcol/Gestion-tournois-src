@@ -6,6 +6,7 @@ import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useOfficialClock, useTournament } from '../context/TournamentContext';
 import { completeMatch, remainingSeconds, sessionCanCollapse } from '../utils/tournamentFlow';
 import TVMomentSettings from './TVMomentSettings';
+import TournamentSummary from './TournamentSummary';
 import ScheduleDesk from './ScheduleDesk';
 import ScoreDialog from './ScoreDialog';
 import { Match, FinalMatch, Category, Player, Team } from '../types';
@@ -454,6 +455,8 @@ const GlobalSchedule: React.FC = () => {
 
       {showDesk && <ScheduleDesk state={state} current={currentMatches} next={nextMatches} showTV={() => setShowTVControls(value => !value)} />}
       </div>
+
+      {isPoolStageFinished && <TournamentSummary state={state} />}
 
       {editingMatch && team1 && team2 && (
         <ScoreDialog
