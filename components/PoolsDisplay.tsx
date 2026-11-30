@@ -170,7 +170,7 @@ const PoolsDisplay: React.FC = () => {
 
     const handleStartTournament = () => {
         if (window.confirm("Êtes-vous prêt à diffuser le tournoi sur la TV ? Cela affichera les poules et les matchs à la place des sponsors.")) {
-            dispatch({ type: 'START_TOURNAMENT' });
+            dispatch({ type: 'START_TOURNAMENT', payload: { startedAt: Date.now() } });
         }
     };
 

@@ -154,6 +154,7 @@ export interface TournamentState {
   tvMoments?: Partial<Record<TVMoment, TVMomentConfig>>;
   courtConflicts?: CourtConflict[];
   tournamentName: string;
+  plannedPoolEndAt?: number;
   numberOfCourts: number;
   timerDuration: number; // in seconds
   breakDuration: number; // in seconds
@@ -238,7 +239,7 @@ export type TournamentAction =
   | { type: 'RESET_SESSIONS' }
   | { type: 'FINISH_POOL_STAGE' }
   | { type: 'START_FINAL_PHASE' }
-  | { type: 'START_TOURNAMENT' }
+  | { type: 'START_TOURNAMENT'; payload?: { startedAt: number } }
   | { type: 'SET_TV_ROUND'; payload: { categoryId: string; round: string } }
   | { type: 'CLEAR_DATA' }
   | { type: 'RESET_TOURNAMENT' };

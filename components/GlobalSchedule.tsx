@@ -151,7 +151,7 @@ const GlobalSchedule: React.FC = () => {
           console.error('Impossible de télécharger la sauvegarde du tournoi :', error);
           window.alert('La sauvegarde automatique n’a pas pu être téléchargée. Le tournoi va quand même démarrer.');
       }
-      dispatch({ type: 'START_TOURNAMENT' });
+      dispatch({ type: 'START_TOURNAMENT', payload: { startedAt: Date.now() } });
   };
 
   const maxSession = useMemo(() => {
@@ -173,9 +173,9 @@ const GlobalSchedule: React.FC = () => {
   const nextPause = relevantClock?.breakEndsAt ? remainingSeconds(relevantClock.breakEndsAt, now) : state.breakDuration;
   const remaining = activeRemaining + laterSessions * state.timerDuration
       + Math.max(0, laterSessions - 1) * state.breakDuration + (laterSessions > 0 ? nextPause : 0);
-  const estimatedEndTime = isTournamentStarted && !isPoolStageFinished && maxSession > 0
-      ? new Date(now + remaining * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-      : null;
+  const estimate = isTournamentStarted && !isPoolStageFinished && maxSession > 0 ? now + remaining * 1000 : null;
+  const formatTime = (time: number) => new Date(time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const drift = estimate && state.plannedPoolEndAt ? Math.round((estimate - state.plannedPoolEndAt) / 60000) : null;
   const currentMatches = matchesBySession.find(([id]) => id === String(currentSessionState))?.[1] ?? [];
   const nextMatches = matchesBySession.find(([id]) => id === String(currentSessionState + 1))?.[1] ?? [];
 
@@ -297,10 +297,13 @@ const GlobalSchedule: React.FC = () => {
                 )}
 
                 <div className="text-sm">{finishedCount} / {matches.length} scores validés</div>
-                {estimatedEndTime && (
+                {estimate && (
                   <div className="flex items-center gap-2 px-3 py-1 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
                     <span className="text-purple-600 dark:text-purple-400 text-sm">Fin des poules estimée :</span>
-                    <span className="font-black text-purple-700 dark:text-purple-300 text-lg">{estimatedEndTime}</span>
+                    <span className="font-black text-purple-700 dark:text-purple-300 text-lg">{formatTime(estimate)}</span>
+                    {state.plannedPoolEndAt && drift !== null && <span className="text-xs">
+                      Prévue à {formatTime(state.plannedPoolEndAt)} · {drift === 0 ? 'Dans les temps' : `${Math.abs(drift)} min ${drift > 0 ? 'de retard' : 'd’avance'}`}
+                    </span>}
                   </div>
                 )}
               </div>

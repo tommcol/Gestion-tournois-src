@@ -495,7 +495,7 @@ const FinalPhaseManager: React.FC = () => {
         if (!isFinalPhase) return [];
         const teamsById = new Map(teams.map(team => [team.id, team.name]));
         const currentCategories = jourJView ? categories : categories.filter(category => category.id === selectedCategoryId);
-        return currentCategories.flatMap(category => {
+        const announcements = currentCategories.flatMap(category => {
             const games = state.finalMatches[category.id] ?? [];
             const calls = currentFinalMatches(games).flatMap(match => {
                 if (completeMatch(match) || !match.court || !match.team1Id || !match.team2Id) return [];
@@ -515,6 +515,15 @@ const FinalPhaseManager: React.FC = () => {
                 priority: false,
             }] : calls;
         });
+        const allGames = Object.values(state.finalMatches).flat();
+        if (jourJView && allGames.some(match => match.round === 'final') && allGames.every(completeMatch)) {
+            announcements.push({
+                id: 'tournament-close',
+                text: 'Tous les matchs sont terminés. Merci aux équipes, aux officiels, aux bénévoles et au public. Nous vous invitons à la remise des récompenses.',
+                priority: false,
+            });
+        }
+        return announcements;
     }, [isFinalPhase, teams, jourJView, categories, selectedCategoryId, state.finalMatches]);
 
     const team1 = editingMatch ? getTeam(editingMatch.team1Id) : null;

@@ -55,12 +55,18 @@ export const sessionReducer = (state: TournamentState, action: TournamentAction)
         finalMatches: scheduledFinalMatches,
       };
     }
-    case 'START_TOURNAMENT':
+    case 'START_TOURNAMENT': {
+      const sessionCount = state.matches.reduce((maximum, match) => Math.max(maximum, match.sessionNumber ?? 0), 0);
+      const startedAt = action.payload?.startedAt;
+      const duration = sessionCount * state.timerDuration + Math.max(0, sessionCount - 1) * state.breakDuration;
       return {
         ...state,
         isTournamentStarted: true,
         currentSession: 1,
+        plannedPoolEndAt: state.isTournamentStarted ? state.plannedPoolEndAt
+          : startedAt && Number.isFinite(startedAt) && sessionCount ? startedAt + duration * 1000 : undefined,
       };
+    }
     case 'RESET_SESSIONS': {
       const newMatches = state.matches.map(m => ({
         ...m,
@@ -78,6 +84,7 @@ export const sessionReducer = (state: TournamentState, action: TournamentAction)
         isPoolStageFinished: false,
         isFinalPhase: false,
         isTournamentStarted: false,
+        plannedPoolEndAt: undefined,
         matches: newMatches,
         standings: calculateAllStandings(state.pools, newMatches),
       };
