@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+@custom-variant canvas-sm (@container src-screen (width >= 640px));
+@custom-variant canvas-md (@container src-screen (width >= 768px));
+@custom-variant canvas-lg (@container src-screen (width >= 1024px));
+@custom-variant canvas-xl (@container src-screen (width >= 1280px));
+@custom-variant canvas-2xl (@container src-screen (width >= 1536px));
+
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
@@ -247,13 +253,51 @@
 .schedule-waiting { color: #ffc088; }
 .schedule-done { color: #86efac; }
 .schedule-desk button:focus-visible, .global-schedule-calendar:focus-visible { outline: 2px solid #7bb6ff; outline-offset: 3px; }
-@media (min-width: 1280px) {
+@container src-screen (width >= 1280px) {
   .global-schedule { height: 100%; min-height: 0; }
   .global-schedule-body { grid-template-columns: minmax(0, 1fr); flex: 1; min-height: 0; }
   .global-schedule-body:has(.schedule-desk) { grid-template-columns: minmax(18rem, .85fr) minmax(0, 1.3fr); }
-  .schedule-desk, .global-schedule-calendar { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+  .global-schedule-calendar { min-height: 0; overflow: auto; overscroll-behavior: contain; }
   .schedule-desk { align-content: start; }
 }
-@media (min-width: 1700px) {
+@container src-screen (width >= 1700px) {
   .schedule-desk { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+}
+
+
+.fixed-screen {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #080e18;
+}
+.fixed-screen-canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-origin: center;
+  container: src-screen / size;
+  overflow: hidden;
+}
+.schedule-desk { align-self: stretch; position: relative; }
+.schedule-desk-details > section { min-width: 0; }
+.schedule-court-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.schedule-court-grid article > p:not([class]) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.schedule-detail-popover {
+  position: absolute;
+  inset: .75rem;
+  z-index: 3;
+  overflow: auto;
+  border: 1px solid #525252;
+  border-radius: .65rem;
+  background: #181818;
+  padding: .8rem;
+}
+@media print {
+  .fixed-screen { position: static; overflow: visible; }
+  .fixed-screen-canvas { position: static; transform: none !important; }
 }

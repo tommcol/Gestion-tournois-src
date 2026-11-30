@@ -207,7 +207,7 @@ const TournamentConfig: React.FC = () => {
                         className="mt-1 block w-full bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500"
                       />
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 canvas-sm:grid-cols-2 gap-4">
                         <div>
                             <label className="block text-sm font-medium text-gray-600 dark:text-gray-300">Durée du Match (minutes)</label>
                             <input
@@ -287,7 +287,7 @@ const TournamentConfig: React.FC = () => {
                         <SectionHeader icon="📺" title="Affichage TV" sectionKey="advancedTv" />
                         {openSections.advancedTv && (
                             <div className="px-6 pb-4 pt-2 space-y-4">
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 canvas-sm:grid-cols-2 gap-4">
                                   <div>
                                     <label className="block text-sm font-medium text-gray-600 dark:text-gray-300">Durée affichage matchs TV (sec)</label>
                                     <input
@@ -309,7 +309,7 @@ const TournamentConfig: React.FC = () => {
                                     />
                                   </div>
                                 </div>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                                <div className="grid grid-cols-1 canvas-sm:grid-cols-2 gap-4 pt-2">
                                   <label className="flex items-center space-x-3 p-3 bg-gray-50 dark:bg-gray-700 rounded-lg cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors">
                                       <input 
                                           type="checkbox" 
@@ -510,7 +510,7 @@ const TournamentConfig: React.FC = () => {
                                         <p className="text-xs text-blue-600 dark:text-blue-400 mb-3">
                                             Ouvrez ces liens sur chaque tablette terrain et mettez-les en favori.
                                         </p>
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        <div className="grid grid-cols-1 canvas-sm:grid-cols-2 gap-2">
                                             {Array.from({ length: state.numberOfCourts }, (_, i) => i + 1).map(court => (
                                                 <button
                                                     key={court}
@@ -545,7 +545,7 @@ const TournamentConfig: React.FC = () => {
         </div>
 
         {/* Backup & Restore and Danger Zone */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8">
+        <div className="grid grid-cols-1 canvas-md:grid-cols-2 gap-4 mt-8">
             <div className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 border-l-4 border-l-indigo-500">
                 <h2 className="text-xl font-bold mb-2 text-gray-800 dark:text-gray-200">Export & Import</h2>
                 <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">

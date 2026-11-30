@@ -375,9 +375,9 @@ const FinalPhaseManager: React.FC = () => {
                     {selectedRound && matchesByRound[selectedRound] && (
                         <>
                             <div className={`grid gap-4 ${
-                            matchesByRound[selectedRound].length <= 2 ? 'grid-cols-1 md:grid-cols-2' :
+                            matchesByRound[selectedRound].length <= 2 ? 'grid-cols-1 canvas-md:grid-cols-2' :
                             matchesByRound[selectedRound].length <= 4 ? 'grid-cols-2' :
-                            'grid-cols-2 lg:grid-cols-4'
+                            'grid-cols-2 canvas-lg:grid-cols-4'
                         }`}>
                             {matchesByRound[selectedRound].map(match => {
                                 const team1 = getTeam(match.team1Id);
@@ -530,7 +530,7 @@ const FinalPhaseManager: React.FC = () => {
     const team2 = editingMatch ? getTeam(editingMatch.team2Id) : null;
 
     return (
-        <div className="flex flex-col h-[calc(100vh-6rem)]">
+        <div className="flex flex-col h-full">
             <div className="shrink-0 mb-4">
                 <h1 className="text-3xl font-bold mb-4">Phase Finale</h1>
                 {isFinalPhase && <FinalsEndEstimate />}
@@ -821,7 +821,7 @@ const FinalPhaseManager: React.FC = () => {
                     </div>
                 )}
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 canvas-md:grid-cols-2 canvas-lg:grid-cols-3 gap-4">
                     <div className="space-y-1">
                         <label className="text-xs font-semibold text-gray-500 uppercase">Terrains dédiés</label>
                         <input 
@@ -855,7 +855,7 @@ const FinalPhaseManager: React.FC = () => {
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 canvas-md:grid-cols-2 canvas-lg:grid-cols-3 gap-4">
                      {!isSwiss ? (
                         <select value={finalPhaseConfig.teamsPerPool} onChange={e => dispatch({type: 'UPDATE_FINAL_CONFIG', payload: { categoryId: selectedCategoryId, config: {...finalPhaseConfig, teamsPerPool: +e.target.value}}})} className="bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded-md p-2">
                             {[1,2,3,4].map(n => <option key={n} value={n}>{n} qualifié(s) par poule</option>)}

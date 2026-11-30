@@ -26,7 +26,7 @@ export default function TournamentSummary({ state }: { state: TournamentState })
   ] as const;
   return <section className="rounded-lg bg-white dark:bg-gray-800 p-4">
     <h2 className="text-xl font-bold mb-3">Bilan du tournoi</h2>
-    <dl className="grid gap-2 sm:grid-cols-2">
+    <dl className="grid gap-2 canvas-sm:grid-cols-2">
       {stats.map(([label, total]) => <div key={label} className="flex justify-between gap-3"><dt>{label}</dt><dd className="font-bold">{total}</dd></div>)}
     </dl>
     {courts.size > 0 && <p className="mt-3">Matchs joués par terrain · {[...courts].sort(([a], [b]) => a - b).map(([court, total]) => `T${court} · ${total}`).join(' / ')}</p>}

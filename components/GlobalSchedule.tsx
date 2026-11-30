@@ -212,7 +212,7 @@ const GlobalSchedule: React.FC = () => {
       {showTVControls && (
           <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl p-4 mb-4">
               <h3 className="font-bold text-sm text-blue-700 dark:text-blue-300 mb-3">📺 Contenu de l'affichage TV</h3>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 canvas-md:grid-cols-3 gap-2">
                   {[
                       { key: 'showNextMatches', label: 'Prochains matchs', icon: '🗓️' },
                       { key: 'showResults', label: 'Résultats', icon: '🏅' },

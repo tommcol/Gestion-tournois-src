@@ -239,7 +239,7 @@ const PoolsDisplay: React.FC = () => {
                             </div>
                         </div>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div className="grid grid-cols-1 canvas-md:grid-cols-2 gap-4 text-sm">
                         <div>
                             <div className="text-gray-500 dark:text-gray-400">Sessions Planifiées (Total)</div>
                             <div className="text-xl font-bold text-gray-800 dark:text-gray-100">{globalSessionsInfo.count}</div>
@@ -395,7 +395,7 @@ const PoolsDisplay: React.FC = () => {
                 {categoryPools.length === 0 && <p className="text-center text-gray-500 dark:text-gray-400 py-8">Le planning pour cette catégorie n'a pas encore été généré.</p>}
 
                 {tournamentType === 'traditional' && categoryPools.length > 0 && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+                    <div className="grid grid-cols-1 canvas-md:grid-cols-2 canvas-lg:grid-cols-3 gap-4 mb-6">
                         {categoryPools.map((pool, index) => (
                             <div key={pool.id} className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm border border-gray-100 dark:border-gray-700">
                                 <h4 className="font-bold text-blue-600 dark:text-blue-400 mb-2 flex items-center justify-between">

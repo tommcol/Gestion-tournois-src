@@ -15,7 +15,7 @@ export default function AppearanceSettings() {
     <summary className="p-4 font-bold cursor-pointer">🎨 Apparence — couleurs de l’application et de la TV</summary>
     <div className="p-4 pt-0 space-y-4">
       <p className="text-sm text-gray-500 dark:text-gray-400">Présentation Bleu électrique. Choisis tes couleurs : elles sont enregistrées automatiquement.</p>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 canvas-lg:grid-cols-2 gap-4">
         {(['organizer', 'tv'] as const).map(target => {
           const title = target === 'organizer' ? 'Organisateur' : 'TV';
           const screen = appearance[target];
