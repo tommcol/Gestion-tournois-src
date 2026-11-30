@@ -3,15 +3,25 @@ import { Team, Pool, Match } from '../types';
 import { generateId } from './id';
 import { shuffleArray } from './helpers';
 
+export function balancedPoolSizes(teamCount: number, maximum: number): number[] {
+  if (teamCount < 1 || !Number.isInteger(maximum) || maximum < 2) return [];
+  const count = Math.ceil(teamCount / maximum);
+  const base = Math.floor(teamCount / count);
+  const extra = teamCount % count;
+  return Array.from({ length: count }, (_, index) => base + Number(index < extra));
+}
+
 export const generatePools = (teams: Team[], teamsPerPool: number, categoryId: string): { pools: Pool[], updatedTeams: Team[] } => {
   const shuffledTeams = shuffleArray(teams);
-  const numPools = Math.ceil(shuffledTeams.length / teamsPerPool);
+  const sizes = balancedPoolSizes(shuffledTeams.length, teamsPerPool);
   const pools: Pool[] = [];
   const updatedTeams: Team[] = [];
 
-  for (let i = 0; i < numPools; i++) {
+  let offset = 0;
+  for (const [i, size] of sizes.entries()) {
     const poolId = `${categoryId}-pool-${i + 1}`;
-    const poolTeams = shuffledTeams.slice(i * teamsPerPool, (i + 1) * teamsPerPool);
+    const poolTeams = shuffledTeams.slice(offset, offset + size);
+    offset += size;
     pools.push({ id: poolId, teams: poolTeams.map(t => t.id) });
     poolTeams.forEach(team => {
         updatedTeams.push({...team, poolId});

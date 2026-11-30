@@ -1,3 +1,4 @@
+import { balancedPoolSizes } from '../utils/poolLogic';
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { useTournament } from '../context/TournamentContext';
@@ -71,40 +72,15 @@ const PoolsDisplay: React.FC = () => {
             return { numberOfPools: 0, totalMatches: 0, matchesPerTeam: '0' };
         }
 
-        const numberOfFullPools = Math.floor(totalTeams / teamsPerPool);
-        const sizeOfLastPool = totalTeams % teamsPerPool;
+        const sizes = balancedPoolSizes(totalTeams, teamsPerPool);
         const multiplier = isDoubleRoundRobin ? 2 : 1;
-
-        if (sizeOfLastPool === 0) { // All pools are full
-            const numberOfPools = totalTeams / teamsPerPool;
-            const matchesPerPool = (teamsPerPool * (teamsPerPool - 1) / 2) * multiplier;
-            const totalMatches = numberOfPools * matchesPerPool;
-            const matchesPerTeam = (teamsPerPool - 1) * multiplier;
-            return {
-                numberOfPools,
-                totalMatches,
-                matchesPerTeam: `${matchesPerTeam}`
-            };
-        } else { // There's one smaller pool at the end
-            const numberOfPools = numberOfFullPools + 1;
-            const matchesInFullPools = numberOfFullPools * (teamsPerPool * (teamsPerPool - 1) / 2) * multiplier;
-            const matchesInLastPool = sizeOfLastPool > 1 ? (sizeOfLastPool * (sizeOfLastPool - 1) / 2) * multiplier : 0;
-            const totalMatches = matchesInFullPools + matchesInLastPool;
-
-            const matchesPerTeamInFullPool = (teamsPerPool - 1) * multiplier;
-            const matchesPerTeamInLastPool = sizeOfLastPool > 1 ? (sizeOfLastPool - 1) * multiplier : 0;
-
-            const minMatches = Math.min(matchesPerTeamInFullPool, matchesPerTeamInLastPool);
-            const maxMatches = Math.max(matchesPerTeamInFullPool, matchesPerTeamInLastPool);
-
-            const matchesPerTeam = minMatches === maxMatches ? `${minMatches}` : `${minMatches} à ${maxMatches}`;
-
-            return {
-                numberOfPools,
-                totalMatches,
-                matchesPerTeam
-            };
-        }
+        const min = (Math.min(...sizes) - 1) * multiplier;
+        const max = (Math.max(...sizes) - 1) * multiplier;
+        return {
+            numberOfPools: sizes.length,
+            totalMatches: sizes.reduce((sum, size) => sum + size * (size - 1) / 2, 0) * multiplier,
+            matchesPerTeam: min === max ? String(min) : `${min} à ${max}`,
+        };
     }, [categoryTeamsCount, teamsPerPool, tournamentType, swissMatchCount, isDoubleRoundRobin]);
 
     const globalSessionsInfo = useMemo(() => {
