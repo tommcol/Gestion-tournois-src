@@ -62,11 +62,13 @@ export function reassignOfficials(state: TournamentState): TournamentState {
   };
   for (const s of slots.filter(s => s.frozen)) { reserve(s, s.match.refereeId); reserve(s, s.match.scorerId); }
   const changes = new Map<string, Match | FinalMatch>();
-  const allowed = (p: Person, s: Slot, role: OfficialRole) => {
-    if (!p.person.roles.includes(role) || p.used >= p.quota || busy.get(s.order)!.has(p.id)) return false;
+  const allowed = (p: Person, s: Slot, role: OfficialRole, alreadyAssigned = false) => {
+    if (!p.person.roles.includes(role) || p.used - Number(alreadyAssigned) >= p.quota) return false;
+    if (!alreadyAssigned && busy.get(s.order)!.has(p.id)) return false;
     if (s.final && !(role === 'Arbitre' ? p.person.finalsReferee : p.person.finalsScorer)) return false;
     const previousCourt = worked.get(s.order-1)?.get(p.id);
-    if (p.external && previousCourt !== undefined && previousCourt !== s.match.court) return false;
+    const nextCourt = worked.get(s.order+1)?.get(p.id);
+    if (p.external && [previousCourt, nextCourt].some(court => court !== undefined && court !== s.match.court)) return false;
     if (!p.external) {
       if (busy.get(s.order-1)?.has(p.id) || busy.get(s.order+1)?.has(p.id)) return false;
       const ownPool = p.team?.poolId || (state.pools || []).find(pool => pool.teams.includes(p.team!.id))?.id || state.matches.find(m => m.team1Id === p.team?.id || m.team2Id === p.team?.id)?.poolId;
@@ -74,7 +76,10 @@ export function reassignOfficials(state: TournamentState): TournamentState {
     }
     return true;
   };
+  type Duty = { slot: Slot; role: OfficialRole; field: 'refereeId' | 'scorerId'; person?: Person };
   for (const [index, order] of sessions.entries()) {
+    const duties: Duty[] = [];
+    const assignments = new Map<string, Duty>();
     const here = slotsBySession.get(order)!.filter(slot => !slot.frozen);
     const tableDemand = here.filter(slot => slot.category?.isScorerMandatory && slot.match.court).length;
     const pauseDue = (person: Person) => person.external && person.used >= Math.ceil((index + 1) * person.quota / sessions.length) ? 1 : 0;
@@ -102,7 +107,34 @@ export function reassignOfficials(state: TournamentState): TournamentState {
       const id = mandatory ? chosen?.id || 'Staff' : null;
       const base = changes.get(s.match.id) || s.match;
       if (base[field] !== id) changes.set(s.match.id, { ...base, [field]: id });
+      if (mandatory && s.match.court) {
+        const duty: Duty = { slot: s, role, field, person: chosen };
+        duties.push(duty);
+        if (chosen) assignments.set(chosen.id, duty);
+      }
       if (chosen) reserve(s,chosen.id);
+    }
+
+    // Fill an open duty by moving existing assignments within this session.
+    // A move is applied only once the chain reaches a person still available.
+    const fill = (duty: Duty, seen: Set<string>): boolean => {
+      for (const person of people) {
+        const existing = assignments.get(person.id);
+        if (seen.has(person.id) || !allowed(person, duty.slot, duty.role, !!existing)) continue;
+        seen.add(person.id);
+        if (existing && !fill(existing, seen)) continue;
+        if (!existing) reserve(duty.slot, person.id);
+        duty.person = person;
+        assignments.set(person.id, duty);
+        worked.get(order)!.set(person.id, duty.slot.match.court);
+        const base = changes.get(duty.slot.match.id) || duty.slot.match;
+        changes.set(base.id, { ...base, [duty.field]: person.id });
+        return true;
+      }
+      return false;
+    };
+    for (const duty of duties) {
+      if (!duty.person) fill(duty, new Set());
     }
   }
   if (!changes.size) return state;
