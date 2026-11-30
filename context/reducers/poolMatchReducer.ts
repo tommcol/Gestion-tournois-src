@@ -2,7 +2,7 @@
 import { validScore } from '../../utils/tournamentFlow';
 import { TournamentState, TournamentAction, Pool } from '../../types';
 import { generatePools, generateMatchesForPools, generateSwissMatches } from '../../utils/poolLogic';
-import { generateSchedule } from '../../utils/scheduleLogic';
+import { generateLegacySchedule, generateSchedule } from '../../utils/scheduleLogic';
 import { calculateAllStandings, calculatePoolStandings } from '../../utils/standingsLogic';
 import { generateId } from '../../utils/id';
 
@@ -45,7 +45,8 @@ export const poolMatchReducer = (state: TournamentState, action: TournamentActio
       
       const allTeamsWithPools = state.teams.map(t => updatedTeamsForCategory.find(ut => ut.id === t.id) || t);
       const allMatchesToSchedule = [...remainingMatches, ...newMatchesForCategory];
-      const scheduledMatches = generateSchedule(allMatchesToSchedule, allTeamsWithPools, state.numberOfCourts, state.categories, state.officials);
+      const schedule = action.payload.useLegacySchedule ? generateLegacySchedule : generateSchedule;
+      const scheduledMatches = schedule(allMatchesToSchedule, allTeamsWithPools, state.numberOfCourts, state.categories, state.officials);
 
       // Update category config in state
       const updatedCategories = state.categories.map(c => 

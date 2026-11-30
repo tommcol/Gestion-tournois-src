@@ -240,7 +240,7 @@ export const generateSchedule = (matches: Match[], teams: Team[], courts: number
     let best = generateLegacySchedule(matches, teams, courts, categories, officials);
     if (!matches.length || matches.some(m => m.status === 'finished') || !Number.isInteger(courts) || courts < 1) return best;
     let quality = scheduleQuality(best, teams, categories);
-    const variants: Weights[] = matches.length > 500 ? [[140,80,300]] : [[140,80,300],[100,120,350],[180,60,150]];
+    const variants: Weights[] = matches.length > 250 ? [[140,80,300]] : [[140,80,300],[100,120,350],[180,60,150]];
     for (const weights of variants) {
         const candidate = buildSchedule(matches, teams, courts, categories, weights, officials);
         const next = scheduleQuality(candidate, teams, categories);

@@ -12,6 +12,7 @@ const PoolsDisplay: React.FC = () => {
     const [teamsPerPool, setTeamsPerPool] = useState(4);
     const [tournamentType, setTournamentType] = useState<'traditional' | 'swiss'>('traditional');
     const [swissMatchCount, setSwissMatchCount] = useState(4);
+    const [useLegacySchedule, setUseLegacySchedule] = useState(false);
     const [isDoubleRoundRobin, setIsDoubleRoundRobin] = useState(false);
     
     const categoryTeamsCount = useMemo(() => {
@@ -144,7 +145,8 @@ const PoolsDisplay: React.FC = () => {
                 teamsPerPool,
                 tournamentType,
                 swissMatchCount,
-                isDoubleRoundRobin
+                isDoubleRoundRobin,
+                useLegacySchedule
             } 
         });
     };
@@ -340,7 +342,11 @@ const PoolsDisplay: React.FC = () => {
                                 {categoryPools.length > 0 && (
                                     <button onClick={handleResetPools} className="bg-red-600 text-white py-2 px-4 rounded-md hover:bg-red-700 text-sm font-medium">Réinitialiser</button>
                                 )}
-                                <button onClick={handleGeneratePools} className="bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 text-sm font-medium">
+                                <label className="text-sm flex items-center gap-2">
+                                    <input type="checkbox" checked={useLegacySchedule} onChange={event => setUseLegacySchedule(event.target.checked)} />
+                                    Utiliser le moteur historique
+                                </label>
+                                <button disabled={state.isTournamentStarted} onClick={handleGeneratePools} className="bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 text-sm font-medium">
                                     {categoryPools.length > 0 ? 'Régénérer le Planning' : 'Générer le Planning'}
                                 </button>
                             </div>

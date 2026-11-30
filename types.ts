@@ -205,7 +205,8 @@ export type TournamentAction =
       teamsPerPool: number,
       tournamentType: 'traditional' | 'swiss',
       swissMatchCount: number,
-      isDoubleRoundRobin: boolean
+      isDoubleRoundRobin: boolean,
+      useLegacySchedule?: boolean
     } }
   | { type: 'RESET_CATEGORY_POOLS'; payload: { categoryId: string } }
   | { type: 'UPDATE_MATCH_SCORE'; payload: { 
