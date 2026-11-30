@@ -1,4 +1,4 @@
-import { balancedPoolSizes } from '../utils/poolLogic';
+import { balancedPoolSizes, swissMatchError } from '../utils/poolLogic';
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { useTournament } from '../context/TournamentContext';
@@ -29,28 +29,16 @@ const PoolsDisplay: React.FC = () => {
         const cat = categories.find(c => c.id === selectedCategoryId);
         if (cat) {
             setTournamentType(cat.tournamentType || 'traditional');
-            let initialMatchCount = cat.swissMatchCount || 4;
-            
-            // If teams count is odd, swiss match count MUST be even
-            if (categoryTeamsCount % 2 !== 0 && initialMatchCount % 2 !== 0) {
-                initialMatchCount = Math.max(2, initialMatchCount - 1);
-            }
-            
-            setSwissMatchCount(initialMatchCount);
+            setSwissMatchCount(cat.swissMatchCount ?? 4);
             setIsDoubleRoundRobin(cat.isDoubleRoundRobin || false);
         }
     }, [categories, selectedCategoryId, categoryTeamsCount]);
 
-    const swissMatchOptions = useMemo(() => {
-        const isEvenTeams = categoryTeamsCount % 2 === 0;
-        if (isEvenTeams) {
-            // Even teams: can have 2, 3, 4, 5, 6, 7, 8, 9, 10 matches
-            return [2, 3, 4, 5, 6, 7, 8, 9, 10];
-        } else {
-            // Odd teams: MUST have even number of matches (2, 4, 6, 8, 10)
-            return [2, 4, 6, 8, 10];
-        }
-    }, [categoryTeamsCount]);
+    const swissMatchOptions = useMemo(() => Array.from(
+        { length: Math.min(10, Math.max(0, categoryTeamsCount - 1)) },
+        (_, index) => index + 1,
+    ).filter(count => !swissMatchError(categoryTeamsCount, count)), [categoryTeamsCount]);
+    const swissError = swissMatchError(categoryTeamsCount, swissMatchCount);
 
     const simulation = useMemo(() => {
         const totalTeams = categoryTeamsCount;
@@ -60,7 +48,8 @@ const PoolsDisplay: React.FC = () => {
         }
 
         if (tournamentType === 'swiss') {
-            const totalMatches = Math.floor((totalTeams * swissMatchCount) / 2);
+            if (swissMatchError(totalTeams, swissMatchCount)) return { numberOfPools: 0, totalMatches: 0, matchesPerTeam: '—' };
+            const totalMatches = totalTeams * swissMatchCount / 2;
             return {
                 numberOfPools: 1,
                 totalMatches,
@@ -132,8 +121,8 @@ const PoolsDisplay: React.FC = () => {
             alert("Le nombre d'équipes par poule doit être d'au moins 2.");
             return;
         }
-        if (tournamentType === 'swiss' && (categoryTeamsCount % 2 !== 0) && (swissMatchCount % 2 !== 0)) {
-            alert("Avec un nombre impair d'équipes, le nombre de matchs par équipe doit être pair pour que tout le monde joue le même nombre de matchs.");
+        if (tournamentType === 'swiss' && swissError) {
+            alert(`${swissError} Choix compatibles : ${swissMatchOptions.join(', ') || 'aucun'}.`);
             return;
         }
 
@@ -332,6 +321,7 @@ const PoolsDisplay: React.FC = () => {
                                         onChange={(e) => setSwissMatchCount(parseInt(e.target.value, 10))}
                                         className="bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm py-1 px-2"
                                     >
+                                        {swissError && <option value={swissMatchCount}>{swissMatchCount} (incompatible)</option>}
                                         {swissMatchOptions.map(n => (
                                             <option key={n} value={n}>{n} matchs</option>
                                         ))}

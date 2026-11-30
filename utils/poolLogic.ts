@@ -56,62 +56,42 @@ export const generateMatchesForPools = (pools: Pool[], allTeams: Team[]): Match[
   return matches;
 };
 
+export function swissMatchError(teamCount: number, matchCount: number): string | undefined {
+  if (!Number.isInteger(matchCount) || matchCount < 1 || matchCount >= teamCount) {
+    return `Avec ${teamCount} équipes, chaque équipe peut rencontrer au plus ${Math.max(0, teamCount - 1)} adversaires différents.`;
+  }
+  if ((teamCount * matchCount) % 2 !== 0) {
+    return `${teamCount} équipes à ${matchCount} matchs représentent ${teamCount * matchCount} participations. Chaque match nécessite deux équipes.`;
+  }
+}
+
 export const generateSwissMatches = (teams: Team[], matchCount: number, poolId: string): Match[] => {
-    const matches: Match[] = [];
-    const teamIds = teams.map(t => t.id);
-    const n = teamIds.length;
-    
-    if (n < 2) return [];
+  if (swissMatchError(teams.length, matchCount)) return [];
+  const teamIds = teams.map(team => team.id);
+  if (new Set(teamIds).size !== teamIds.length) return [];
+  const matches: Match[] = [];
 
-    // Circle Method for scheduling
-    const effectiveTeams = n % 2 === 0 ? [...teamIds] : [...teamIds, "BYE"];
-    const numEffective = effectiveTeams.length;
-    const totalPossibleRounds = numEffective - 1;
-    
-    const rotation = [...effectiveTeams];
-    const fixed = rotation.shift()!;
-    const allPossibleRounds: [string, string][][] = [];
+  const addMatch = (team1Id: string, team2Id: string) => {
+    matches.push({
+      id: generateId(), team1Id, team2Id, poolId,
+      score1: null, score2: null, court: null, status: 'pending',
+      round: 'Swiss', refereeId: null, scorerId: null,
+    });
+  };
 
-    for (let r = 0; r < totalPossibleRounds; r++) {
-        const roundMatches: [string, string][] = [];
-        roundMatches.push([fixed, rotation[0]]);
-        for (let i = 1; i < numEffective / 2; i++) {
-            roundMatches.push([rotation[i], rotation[numEffective - 1 - i]]);
-        }
-        allPossibleRounds.push(roundMatches);
-        rotation.push(rotation.shift()!);
+  // Chaque distance ajoute deux adversaires distincts par équipe.
+  for (let distance = 1; distance <= Math.floor(matchCount / 2); distance++) {
+    for (const [index, id] of teamIds.entries()) {
+      addMatch(id, teamIds[(index + distance) % teamIds.length]);
     }
-
-    const teamMatchCount = new Map<string, number>();
-    teamIds.forEach(id => teamMatchCount.set(id, 0));
-
-    for (const round of allPossibleRounds) {
-        for (const [t1, t2] of round) {
-            if (t1 !== "BYE" && t2 !== "BYE") {
-                if ((teamMatchCount.get(t1) || 0) < matchCount && (teamMatchCount.get(t2) || 0) < matchCount) {
-                    matches.push({
-                        id: generateId(),
-                        team1Id: t1,
-                        team2Id: t2,
-                        score1: null,
-                        score2: null,
-                        court: null,
-                        status: 'pending',
-                        poolId: poolId,
-                        round: 'Swiss',
-                        refereeId: null,
-                        scorerId: null,
-                    });
-                    teamMatchCount.set(t1, (teamMatchCount.get(t1) || 0) + 1);
-                    teamMatchCount.set(t2, (teamMatchCount.get(t2) || 0) + 1);
-                }
-            }
-        }
-        // If we reached the goal for everyone, stop
-        if (Array.from(teamMatchCount.values()).every(count => count >= matchCount)) {
-            break;
-        }
+  }
+  // Un nombre impair de matchs implique un nombre pair d'équipes.
+  if (matchCount % 2 !== 0) {
+    const half = teamIds.length / 2;
+    for (let index = 0; index < half; index++) {
+      addMatch(teamIds[index], teamIds[index + half]);
     }
+  }
 
-    return matches;
+  return matches;
 };

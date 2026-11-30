@@ -12,7 +12,7 @@ export const poolMatchReducer = (state: TournamentState, action: TournamentActio
       const { categoryId, teamsPerPool, tournamentType, swissMatchCount, isDoubleRoundRobin } = action.payload;
       const categoryTeams = state.teams.filter(t => t.categoryId === categoryId);
       
-      if (categoryTeams.length === 0) return state;
+      if (state.isTournamentStarted || categoryTeams.length < 2) return state;
 
       let newPools: Pool[] = [];
       let updatedTeamsForCategory = [];
@@ -23,8 +23,10 @@ export const poolMatchReducer = (state: TournamentState, action: TournamentActio
           newPools = [{ id: poolId, teams: categoryTeams.map(t => t.id) }];
           updatedTeamsForCategory = categoryTeams.map(t => ({ ...t, poolId }));
           newMatchesForCategory = generateSwissMatches(categoryTeams, swissMatchCount, poolId);
+          if (!newMatchesForCategory.length) return state;
       } else {
           const { pools, updatedTeams: catUpdatedTeams } = generatePools(categoryTeams, teamsPerPool, categoryId);
+          if (!pools.length) return state;
           newPools = pools;
           updatedTeamsForCategory = catUpdatedTeams;
           newMatchesForCategory = generateMatchesForPools(newPools, updatedTeamsForCategory);
