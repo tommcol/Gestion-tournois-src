@@ -245,7 +245,7 @@ async function startServer() {
                     const issue = target ? finalMatchStartIssue(previous, target) : 'Match introuvable.';
                     if (issue) return acknowledge({ status: 'rejected', error: issue });
                 }
-                if (['START_TOURNAMENT', 'FINISH_POOL_STAGE', 'START_FINAL_PHASE', 'CLEAR_DATA', 'RESET_TOURNAMENT'].includes(action.type)) {
+                if (['SET_STATE', 'START_TOURNAMENT', 'FINISH_POOL_STAGE', 'START_FINAL_PHASE', 'CLEAR_DATA', 'RESET_TOURNAMENT'].includes(action.type)) {
                     await saveSnapshot(previous, previous.currentSession);
                     if (previous !== tournamentState) return acknowledge({ status: 'retry' });
                 }

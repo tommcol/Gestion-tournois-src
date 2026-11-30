@@ -1,7 +1,9 @@
 
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { useTournament } from '../context/TournamentContext';
 import { TournamentState } from '../types';
+import { downloadTournamentBackup, readTournamentBackup } from '../utils/tournamentBackup';
+import { completeMatch } from '../utils/tournamentFlow';
 
 interface ExportDialogProps {
   onClose: () => void;
@@ -9,6 +11,9 @@ interface ExportDialogProps {
 
 const ExportDialog: React.FC<ExportDialogProps> = ({ onClose }) => {
   const { state, dispatch } = useTournament();
+  const [backup, setBackup] = useState<{ file: File; state: TournamentState } | null>(null);
+  const [message, setMessage] = useState('');
+  const selection = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleExportJSON = async () => {
@@ -49,35 +54,36 @@ const ExportDialog: React.FC<ExportDialogProps> = ({ onClose }) => {
     fileInputRef.current?.click();
   };
 
-  const handleImportFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
+    const request = ++selection.current;
+    setBackup(null);
+    setMessage('');
+    try {
+      const restored = readTournamentBackup(await file.text());
+      if (request === selection.current) setBackup({ file, state: restored });
+    } catch {
+      if (request === selection.current) setMessage('Le fichier est endommagé ou incompatible avec SRC.');
+    }
+  };
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      try {
-        const content = e.target?.result as string;
-        const importedData = JSON.parse(content);
-        
-        if (!importedData.categories || !importedData.teams) {
-          throw new Error("Format de fichier invalide");
-        }
-
-        if (window.confirm("⚠️ ATTENTION : L'importation va écraser TOUTES les données actuelles. Continuer ?")) {
-          dispatch({ type: 'SET_STATE', payload: importedData as TournamentState });
-          alert("Importation réussie !");
-          onClose();
-        }
-      } catch (error) {
-        alert("Erreur d'importation : Le fichier est invalide.");
-      }
-    };
-    reader.readAsText(file);
+  const restore = () => {
+    if (!backup || !window.confirm('Restaurer cette sauvegarde et remplacer le tournoi actuellement ouvert ?')) return;
+    try {
+      downloadTournamentBackup(state, 'avant_restauration');
+      dispatch({ type: 'SET_STATE', payload: backup.state });
+      setBackup(null);
+      setMessage('Téléchargement de la copie de sécurité lancé. Restauration demandée.');
+    } catch {
+      setMessage('La copie de sécurité a échoué. Le tournoi actuel a été conservé.');
+    }
   };
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-gray-200 dark:border-gray-700 animate-in fade-in zoom-in duration-200">
+      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto border border-gray-200 dark:border-gray-700 animate-in fade-in zoom-in duration-200">
         <div className="p-6 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center">
           <h2 className="text-xl font-bold flex items-center gap-2">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -127,6 +133,15 @@ const ExportDialog: React.FC<ExportDialogProps> = ({ onClose }) => {
             </button>
           </div>
           
+          {backup && <section className="rounded-lg border p-3 text-sm space-y-2" aria-label="Aperçu de la sauvegarde">
+            <h3 className="font-bold">{backup.state.tournamentName || 'Tournoi sans nom'}</h3>
+            <p className="break-all">{backup.file.name}</p>
+            <p>Fichier modifié le {new Date(backup.file.lastModified).toLocaleString('fr-FR')}</p>
+            <p>Session {backup.state.currentSession ?? 1} · {backup.state.isFinalPhase ? 'Finales' : 'Poules'} · {backup.state.isTournamentStarted ? 'Tournoi démarré' : 'Préparation'}</p>
+            <p>{[...(backup.state.matches ?? []), ...Object.values(backup.state.finalMatches ?? {}).flat()].filter(completeMatch).length} matchs terminés</p>
+            <button type="button" className="rounded bg-blue-700 px-3 py-2 font-semibold text-white" onClick={restore}>Restaurer cette sauvegarde</button>
+          </section>}
+          {message && <p role="status" className="text-sm">{message}</p>}
           <input 
             type="file" 
             accept=".json" 
