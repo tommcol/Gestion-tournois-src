@@ -3,6 +3,7 @@ import React, { useRef, useState } from 'react';
 import { useTournament } from '../context/TournamentContext';
 import { TournamentState } from '../types';
 import { downloadTournamentBackup, readTournamentBackup } from '../utils/tournamentBackup';
+import { getOnlineSession } from '../services/onlineSession';
 import { completeMatch } from '../utils/tournamentFlow';
 
 interface ExportDialogProps {
@@ -10,8 +11,11 @@ interface ExportDialogProps {
 }
 
 const ExportDialog: React.FC<ExportDialogProps> = ({ onClose }) => {
-  const { state, dispatch } = useTournament();
-  const [backup, setBackup] = useState<{ file: File; state: TournamentState } | null>(null);
+  const { state, dispatch, socket } = useTournament();
+  const [backup, setBackup] = useState<{ name: string; date: number; state: TournamentState } | null>(null);
+  const [archives, setArchives] = useState<{ name: string; session: number; date: number }[] | null>(null);
+  const [loadingArchives, setLoadingArchives] = useState(false);
+  const localServer = Boolean(socket?.connected && !getOnlineSession());
   const [message, setMessage] = useState('');
   const selection = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -63,10 +67,38 @@ const ExportDialog: React.FC<ExportDialogProps> = ({ onClose }) => {
     setMessage('');
     try {
       const restored = readTournamentBackup(await file.text());
-      if (request === selection.current) setBackup({ file, state: restored });
+      if (request === selection.current) setBackup({ name: file.name, date: file.lastModified, state: restored });
     } catch {
       if (request === selection.current) setMessage('Le fichier est endommagé ou incompatible avec SRC.');
     }
+  };
+
+  const listArchives = () => {
+    if (!socket) return;
+    setLoadingArchives(true);
+    setMessage('');
+    socket.timeout(5000).emit('backup_list', (error: Error | null, result?: { archives?: typeof archives; error?: string }) => {
+      setLoadingArchives(false);
+      if (error || result?.error) setMessage(result?.error ?? 'Le serveur n’a pas répondu.');
+      else setArchives(result?.archives ?? []);
+    });
+  };
+
+  const selectArchive = (archive: NonNullable<typeof archives>[number]) => {
+    if (!socket) return;
+    const request = ++selection.current;
+    setBackup(null);
+    setMessage('Lecture de l’archive…');
+    socket.timeout(10000).emit('backup_read', archive.name, (error: Error | null, result?: { text?: string; error?: string }) => {
+      if (request !== selection.current) return;
+      try {
+        if (error || !result?.text) throw new Error(result?.error ?? 'Impossible de lire l’archive.');
+        setBackup({ name: archive.name, date: archive.date, state: readTournamentBackup(result.text) });
+        setMessage('');
+      } catch (issue) {
+        setMessage(issue instanceof Error ? issue.message : 'Archive illisible.');
+      }
+    });
   };
 
   const restore = () => {
@@ -133,10 +165,23 @@ const ExportDialog: React.FC<ExportDialogProps> = ({ onClose }) => {
             </button>
           </div>
           
+          {localServer && <section className="space-y-2">
+            <button type="button" className="underline" disabled={loadingArchives} onClick={listArchives}>
+              {loadingArchives ? 'Recherche des archives…' : 'Voir les archives du serveur'}
+            </button>
+            {archives?.length === 0 && <p className="text-sm">Aucune archive disponible.</p>}
+            {archives && archives.length > 0 && <ul className="max-h-44 overflow-y-auto space-y-1">
+              {archives.map(archive => <li key={archive.name}>
+                <button type="button" className="text-left text-sm underline" onClick={() => selectArchive(archive)}>
+                  Session {archive.session} · {new Date(archive.date).toLocaleString('fr-FR')}
+                </button>
+              </li>)}
+            </ul>}
+          </section>}
           {backup && <section className="rounded-lg border p-3 text-sm space-y-2" aria-label="Aperçu de la sauvegarde">
             <h3 className="font-bold">{backup.state.tournamentName || 'Tournoi sans nom'}</h3>
-            <p className="break-all">{backup.file.name}</p>
-            <p>Fichier modifié le {new Date(backup.file.lastModified).toLocaleString('fr-FR')}</p>
+            <p className="break-all">{backup.name}</p>
+            <p>Date du fichier · {new Date(backup.date).toLocaleString('fr-FR')}</p>
             <p>Session {backup.state.currentSession ?? 1} · {backup.state.isFinalPhase ? 'Finales' : 'Poules'} · {backup.state.isTournamentStarted ? 'Tournoi démarré' : 'Préparation'}</p>
             <p>{[...(backup.state.matches ?? []), ...Object.values(backup.state.finalMatches ?? {}).flat()].filter(completeMatch).length} matchs terminés</p>
             <button type="button" className="rounded bg-blue-700 px-3 py-2 font-semibold text-white" onClick={restore}>Restaurer cette sauvegarde</button>

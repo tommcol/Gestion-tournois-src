@@ -190,6 +190,37 @@ async function startServer() {
         const role = socket.handshake.auth?.role || 'admin';
         socket.join(socket.handshake.auth?.protocol === 2 ? 'incremental' : 'legacy');
 
+        const localOrganizer = role === 'admin' && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(socket.handshake.address);
+        const archiveName = /^tournament_data_session_(\d+)_(\d+)(?:_[a-f0-9-]+)?\.json$/;
+        socket.on('backup_list', async (reply) => {
+            if (typeof reply !== 'function') return;
+            if (!localOrganizer) return reply({ error: 'Ouvrez la régie sur l’ordinateur qui héberge le tournoi.' });
+            try {
+                const files = await fs.promises.readdir(BACKUPS_DIR, { withFileTypes: true })
+                    .catch(error => { if (error.code === 'ENOENT') return []; throw error; });
+                const archives = files.flatMap(file => {
+                    const parts = file.isFile() && archiveName.exec(file.name);
+                    return parts ? [{ name: file.name, session: Number(parts[1]), date: Number(parts[2]) }] : [];
+                }).sort((a, b) => b.date - a.date || a.name.localeCompare(b.name));
+                reply({ archives });
+            } catch {
+                reply({ error: 'Les archives du serveur sont momentanément indisponibles.' });
+            }
+        });
+        socket.on('backup_read', async (name, reply) => {
+            if (typeof reply !== 'function') return;
+            if (!localOrganizer || typeof name !== 'string' || !archiveName.test(name)) {
+                return reply({ error: 'Archive inaccessible.' });
+            }
+            try {
+                const file = path.join(BACKUPS_DIR, name);
+                if (!(await fs.promises.lstat(file)).isFile()) return reply({ error: 'Archive inaccessible.' });
+                reply({ text: await fs.promises.readFile(file, 'utf8') });
+            } catch {
+                reply({ error: 'Impossible de lire cette archive.' });
+            }
+        });
+
         // Send initial state
         if (tournamentState) {
             socket.emit('state_update', tournamentState, { revision });

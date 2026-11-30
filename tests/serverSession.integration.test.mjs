@@ -86,6 +86,14 @@ test('le serveur production démarre et archive la session quittée', async () =
       return archives.length === 7 ? archives : false;
     });
     assert.ok(names.includes(backupName));
+    const { archives } = await socket.timeout(3000).emitWithAck('backup_list');
+    assert.equal(archives.length, 7);
+    const selected = archives.find(archive => archive.name === backupName);
+    assert.equal(selected.session, 1);
+    const opened = await socket.timeout(3000).emitWithAck('backup_read', selected.name);
+    assert.equal(JSON.parse(opened.text).marker, 'session-one');
+    const invalid = await socket.timeout(3000).emitWithAck('backup_read', '../tournament_data.json');
+    assert.ok(invalid.error);
     for (const name of names) {
       const saved = JSON.parse(await readFile(path.join(dataDir, 'backups', name), 'utf8'));
       assert.ok(saved.currentSession >= 1 && saved.currentSession <= 7);
