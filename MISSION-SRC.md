@@ -1,0 +1,33 @@
+# SRC — Suivi de la consolidation
+
+Travaux publiés dans la [PR nº 2](https://github.com/tommcol/Gestion-tournois-src/pull/2). La référence et la branche de sauvegarde ont été contrôlées à `d8ca1eb`. Aucun tournoi réel n’a été utilisé pour les essais.
+
+| Chantier | Réalisation et vérification | Reste à faire |
+|---|---|---|
+| 01 · Calendrier | Trois commits initiaux examinés. La génération compare les variantes et propose un choix explicite du moteur historique. Six tailles testées. Références `141f653`, `6eca1be`, `f5a75b4`. | Calcul asynchrone, progression, scénarios montrant un gain et audit complet des contraintes sur des profils hétérogènes. Le retour historique concerne la planification avec l’affectation des officiels en vigueur. |
+| 02 · Poules | Répartition, aperçu et identifiants de poules. Les quatre exemples du cahier des charges sont testés. Référence `7cabfc5`. | Répétition manuelle du parcours poules vers finales. |
+| 03 · Suisse | Degré exact, sans revanche ni auto-rencontre, refus des configurations impossibles et options compatibles. Test exhaustif de 2 à 35 équipes. Génération bloquée après le lancement. | Essai manuel des feuilles de route. |
+| 04 · Officiels | Groupement préalable des sessions et réduction des recherches de candidats répétées. Affectations identiques au benchmark et tests de quotas réussis. Référence `18a9b54`. | Appariement global pour améliorer la couverture dans des situations de pénurie. |
+| 05 · Régie | Console rétractable dans le calendrier, résultats manquants, prochaine session, accès TV, scores validés dans le bandeau. Référence `d2467f7`. | Intégration complète des commandes, état de sauvegarde, prolongations et expérience commune aux finales. |
+| 06 · Speaker | Suggestions locales avant le tournoi et en poules, annonce personnalisée, priorités et acquittement pendant l’ouverture de la console. Référence `d2467f7`. | Annonces des finales et de clôture, conservation des acquittements après fermeture. |
+| 07 · TV | Canevas fixe 1920 × 1080 existant. Les prochains matchs affichent les officiels extérieurs et le libellé staff/volontaire par rôle. Références `de76868`, `5fd8091`. | Essai sur écran réel, validation visuelle des noms longs, des transitions et du contrôle TV. |
+| 08 · Sauvegardes | Archives du serveur local écrites atomiquement et sans limite de cinq. Copie avant lancement, transition de phase et réinitialisation via les commandes administrateur. L’intégration vérifie sept archives relisibles, dont la première. Références `0d7fbc4`, `7cedc24`. | Écran de restauration, état d’écriture en régie, couverture des incidents et des autres modes d’hébergement. |
+| 09 · Heure de fin | Fin des poules estimée depuis le chrono commun, la pause en cours et les sessions restantes. Le simulateur de configuration est préservé. Référence `d2467f7`. | Estimation des phases finales, heure initiale, écart et prolongations. |
+| 10 · Performances | Index des équipes dans le calendrier, mesures du calendrier et des officiels. Les tests réseau existants couvrent les échanges incrémentaux. | Mesures mémoire, interface, temps de démarrage et Windows portable. |
+| 11 · Bilan | Bilan consultable après les poules avec équipes, joueurs, terrains, missions, forfaits et scores des finales validées. Référence `4df594b`. | Durée réelle et impression dédiée. |
+| 12 · Validation | Compilation TypeScript et Vite réussie. 79 tests réussis, dont serveur de production, synchronisation incrémentale, finales et archives. | Parcours navigateur complet et validation du portable Windows sur le dernier commit. |
+
+## Temps mesurés
+
+Scénarios synthétiques. Les deux colonnes calendrier comparent une exécution de la référence et une exécution du moteur avec variantes. Les colonnes officiels donnent la médiane de cinq exécutions, mesurées isolément sur un autre scénario synthétique de même taille. Les indicateurs de qualité du calendrier sont identiques dans les six cas.
+
+| Équipes / terrains | Calendrier historique | Avec variantes | Officiels avant | Officiels après |
+|---|---:|---:|---:|---:|
+| 16 / 2 | 14 ms | 16 ms | 0,9 ms | 0,9 ms |
+| 32 / 4 | 14 ms | 37 ms | 2,9 ms | 2,1 ms |
+| 64 / 6 | 27 ms | 90 ms | 15,5 ms | 14,5 ms |
+| 100 / 8 | 92 ms | 301 ms | 50,8 ms | 43,1 ms |
+| 200 / 12 | 259 ms | 425 ms | 246,7 ms | 210,0 ms |
+| 300 / 16 | 426 ms | 961 ms | 600,0 ms | 428,9 ms |
+
+La comparaison n’a apporté aucun gain de qualité sur ces exemples. Les mesures servent à comparer les versions dans l’environnement de test, elles ne prédisent pas les temps sur l’ordinateur du tournoi.
