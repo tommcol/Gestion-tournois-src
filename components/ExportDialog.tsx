@@ -105,9 +105,15 @@ const ExportDialog: React.FC<ExportDialogProps> = ({ onClose }) => {
     if (!backup || !window.confirm('Restaurer cette sauvegarde et remplacer le tournoi actuellement ouvert ?')) return;
     try {
       downloadTournamentBackup(state, 'avant_restauration');
-      dispatch({ type: 'SET_STATE', payload: backup.state });
+      const restored = backup.state;
+      const connected = Boolean(socket?.connected);
       setBackup(null);
       setMessage('Téléchargement de la copie de sécurité lancé. Restauration demandée.');
+      dispatch({ type: 'SET_STATE', payload: restored }, reply => {
+        setMessage(reply.status === 'received'
+          ? connected ? 'Restauration enregistrée par le serveur.' : 'Sauvegarde appliquée dans la régie.'
+          : reply.error ?? 'La restauration a été refusée.');
+      });
     } catch {
       setMessage('La copie de sécurité a échoué. Le tournoi actuel a été conservé.');
     }

@@ -1,17 +1,20 @@
 import { balancedPoolSizes, swissMatchError } from '../utils/poolLogic';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useTournament } from '../context/TournamentContext';
 import { Match } from '../types';
 import { getAdminTeamName } from '../utils/helpers';
 
 const PoolsDisplay: React.FC = () => {
-    const { state, dispatch } = useTournament();
+    const { state, dispatch, socket, isPreviewMode } = useTournament();
     const { categories, teams, pools, matches, timerDuration, breakDuration } = state;
     const [selectedCategoryId, setSelectedCategoryId] = useState<string>(categories[0]?.id || '');
     const [teamsPerPool, setTeamsPerPool] = useState(4);
     const [tournamentType, setTournamentType] = useState<'traditional' | 'swiss'>('traditional');
     const [swissMatchCount, setSwissMatchCount] = useState(4);
+    const [generating, setGenerating] = useState(false);
+    const [generationMessage, setGenerationMessage] = useState('');
+    const generationPending = useRef(false);
     const [useLegacySchedule, setUseLegacySchedule] = useState(false);
     const [isDoubleRoundRobin, setIsDoubleRoundRobin] = useState(false);
     
@@ -114,6 +117,7 @@ const PoolsDisplay: React.FC = () => {
     };
 
     const handleGeneratePools = () => {
+        if (generationPending.current || state.isTournamentStarted) return;
         if (teams.filter(t => t.categoryId === selectedCategoryId).length < 2) {
             alert("Pas assez d'équipes dans cette catégorie pour générer les poules.");
             return;
@@ -138,17 +142,29 @@ const PoolsDisplay: React.FC = () => {
             }
         }
 
-        dispatch({ 
-            type: 'GENERATE_CATEGORY_POOLS_AND_MATCHES', 
-            payload: { 
-                categoryId: selectedCategoryId, 
-                teamsPerPool,
-                tournamentType,
-                swissMatchCount,
-                isDoubleRoundRobin,
-                useLegacySchedule
-            } 
-        });
+        generationPending.current = true;
+        setGenerating(true);
+        setGenerationMessage('');
+        // Laisser le navigateur afficher le statut avant le calcul en mode local.
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            dispatch({
+                type: 'GENERATE_CATEGORY_POOLS_AND_MATCHES',
+                payload: {
+                    categoryId: selectedCategoryId,
+                    teamsPerPool,
+                    tournamentType,
+                    swissMatchCount,
+                    isDoubleRoundRobin,
+                    useLegacySchedule,
+                },
+            }, reply => {
+                generationPending.current = false;
+                setGenerating(false);
+                setGenerationMessage(reply.status === 'received'
+                    ? 'Calendrier calculé.'
+                    : reply.error ?? 'Le calendrier n’a pas pu être calculé.');
+            });
+        }));
     };
 
     const handleResetPools = () => {
@@ -340,17 +356,22 @@ const PoolsDisplay: React.FC = () => {
                         <div className="flex items-center justify-between gap-4 flex-wrap">
                             <div className="flex items-center gap-2">
                                 {categoryPools.length > 0 && (
-                                    <button onClick={handleResetPools} className="bg-red-600 text-white py-2 px-4 rounded-md hover:bg-red-700 text-sm font-medium">Réinitialiser</button>
+                                    <button disabled={generating} onClick={handleResetPools} className="bg-red-600 text-white py-2 px-4 rounded-md hover:bg-red-700 text-sm font-medium">Réinitialiser</button>
                                 )}
                                 <label className="text-sm flex items-center gap-2">
-                                    <input type="checkbox" checked={useLegacySchedule} onChange={event => setUseLegacySchedule(event.target.checked)} />
+                                    <input type="checkbox" disabled={generating} checked={useLegacySchedule} onChange={event => setUseLegacySchedule(event.target.checked)} />
                                     Utiliser le moteur historique
                                 </label>
-                                <button disabled={state.isTournamentStarted} onClick={handleGeneratePools} className="bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 text-sm font-medium">
-                                    {categoryPools.length > 0 ? 'Régénérer le Planning' : 'Générer le Planning'}
+                                <button disabled={state.isTournamentStarted || generating} onClick={handleGeneratePools} className="bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 text-sm font-medium">
+                                    {generating ? 'Calcul en cours…' : categoryPools.length > 0 ? 'Régénérer le Planning' : 'Générer le Planning'}
                                 </button>
                             </div>
                             
+                            {(generating || generationMessage) && <p role="status" className="text-sm">
+                                {generating
+                                    ? isPreviewMode && socket?.connected === false ? 'Calcul demandé. Sur un tournoi connecté, la demande reprend au retour de la connexion.' : 'Le logiciel calcule le calendrier.'
+                                    : generationMessage}
+                            </p>}
                             {categoryTeamsCount > 1 && (
                                 <div className="p-2 px-4 bg-blue-50 dark:bg-gray-700/50 border border-blue-200 dark:border-gray-600 rounded-md flex gap-6 items-center">
                                     <div className="flex items-center gap-2">

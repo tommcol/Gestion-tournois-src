@@ -19,6 +19,8 @@ import { receiveMusicCommand, setMusicSender } from '../services/musicChannel';
 const LEGACY_KEY = 'tournament_preview_state' + (roomScope() === 'local' ? '' : ':' + roomScope());
 const QUEUE_KEY = 'tournament_pending_actions_v2' + (roomScope() === 'local' ? '' : ':' + roomScope());
 const SERVER_KEY = 'tournament_local_server_seen' + (roomScope() === 'local' ? '' : ':' + roomScope());
+type ActionReply = { status: 'received' | 'rejected'; error?: string };
+type ActionDispatch = (action: TournamentAction, onComplete?: (reply: ActionReply) => void) => void;
 interface Pending { id: string; action: TournamentAction }
 async function loadLocal(): Promise<TournamentState> {
   try { const saved = await loadTournamentState(); if (saved) return saved; } catch {}
@@ -28,7 +30,7 @@ async function loadLocal(): Promise<TournamentState> {
 const critical = (action: TournamentAction) => ['UPDATE_MATCH_SCORE', 'UPDATE_FINAL_MATCH_SCORE', 'SET_STATE', 'NEXT_SESSION', 'PREVIOUS_SESSION', 'CLEAR_DATA', 'RESET_TOURNAMENT'].includes(action.type);
 const ClockContext = createContext<ClockSnapshot | null>(null);
 const TournamentContext = createContext<{
-  dispatch: React.Dispatch<TournamentAction>;
+  dispatch: ActionDispatch;
   emitAudioEvent: (data: any) => void; emitMusicCommand: (data: any) => void;
   isLoaded: boolean; isPreviewMode: boolean; socket: AppSocket | null;
 } | undefined>(undefined);
@@ -47,6 +49,7 @@ export const TournamentProvider: React.FC<{ children: ReactNode }> = ({ children
   const hadServer = useRef(false);
   const revision = useRef(0);
   const queue = useRef<Pending[]>([]);
+  const completions = useRef(new Map<string, NonNullable<Parameters<ActionDispatch>[1]>>());
   const inFlight = useRef(new Set<string>());
   const flushQueue = useRef<() => void>(() => {});
   const remoteView = new URLSearchParams(window.location.search).get('view');
@@ -64,11 +67,24 @@ export const TournamentProvider: React.FC<{ children: ReactNode }> = ({ children
     try { localStorage.setItem(QUEUE_KEY, JSON.stringify(queue.current)); }
     catch (error) { console.error('Commandes en attente non copiées:', error); }
   }, []);
-  const dispatch = useCallback((action: TournamentAction) => {
-    if (isRemote) return;
+  const dispatch = useCallback<ActionDispatch>((action, onComplete) => {
+    if (isRemote) {
+      onComplete?.({ status: 'rejected', error: 'Cette commande est réservée à la régie.' });
+      return;
+    }
     if (getOnlineSession() || hadServer.current || socketRef.current?.connected) {
-      queue.current.push({ id: generateId(), action }); persistQueue(); flushQueue.current();
-    } else commit(tournamentReducer(stateRef.current, action), critical(action));
+      const id = generateId();
+      if (onComplete) completions.current.set(id, onComplete);
+      queue.current.push({ id, action }); persistQueue(); flushQueue.current();
+    } else {
+      try {
+        commit(tournamentReducer(stateRef.current, action), critical(action));
+        onComplete?.({ status: 'received' });
+      } catch (error) {
+        if (!onComplete) throw error;
+        onComplete({ status: 'rejected', error: 'Modification impossible. Vérifiez les données saisies.' });
+      }
+    }
   }, [isRemote, commit, persistQueue]);
 
   useEffect(() => {
@@ -102,7 +118,10 @@ export const TournamentProvider: React.FC<{ children: ReactNode }> = ({ children
           if (disposed || error) return;
           if (reply?.status === 'received' || reply?.status === 'rejected') {
             queue.current = queue.current.filter(p => p.id !== item.id); persistQueue();
-            if (reply.status === 'rejected') window.alert(reply.error || 'Le PC n’a pas accepté cette modification.');
+            const complete = completions.current.get(item.id);
+            completions.current.delete(item.id);
+            if (complete) complete({ status: reply.status, error: reply.error });
+            else if (reply.status === 'rejected') window.alert(reply.error || 'Le PC n’a pas accepté cette modification.');
             sendPending();
           }
         });
