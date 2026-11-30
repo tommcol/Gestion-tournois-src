@@ -43,7 +43,7 @@ export const poolMatchReducer = (state: TournamentState, action: TournamentActio
       
       const allTeamsWithPools = state.teams.map(t => updatedTeamsForCategory.find(ut => ut.id === t.id) || t);
       const allMatchesToSchedule = [...remainingMatches, ...newMatchesForCategory];
-      const scheduledMatches = generateSchedule(allMatchesToSchedule, allTeamsWithPools, state.numberOfCourts, state.categories);
+      const scheduledMatches = generateSchedule(allMatchesToSchedule, allTeamsWithPools, state.numberOfCourts, state.categories, state.officials);
 
       // Update category config in state
       const updatedCategories = state.categories.map(c => 
@@ -73,7 +73,7 @@ export const poolMatchReducer = (state: TournamentState, action: TournamentActio
         return t;
       });
 
-      const scheduledMatches = generateSchedule(remainingMatches, updatedTeams, state.numberOfCourts, state.categories);
+      const scheduledMatches = generateSchedule(remainingMatches, updatedTeams, state.numberOfCourts, state.categories, state.officials);
 
       return {
         ...state,
