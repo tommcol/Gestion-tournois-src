@@ -11,13 +11,16 @@ function fixture(count, courts, reserved = false) {
   const officials=Array.from({length:courts*2},(_,i)=>({id:'o'+i,firstName:'O',lastName:String(i),active:true,roles:['Arbitre','Marqueur'],finalsReferee:true,finalsScorer:true}));
   return {teams,matches,categories,officials,courts};
 }
-for(const [count,courts,reserved] of [[16,2,true],[32,4,false],[64,6,false],[100,8,false]]) test('optimisation sans dégradation : '+count+' équipes',t=>{
+for(const [count,courts,reserved] of [[16,2,true],[32,4,false],[64,6,false],[100,8,false],[200,12,false],[300,16,false]]) test('optimisation sans dégradation : '+count+' équipes',t=>{
   const {teams,matches,categories,officials}=fixture(count,courts,reserved);
   const original=JSON.stringify(matches);
   const args=[matches,teams,courts,categories,officials];
+  const baselineStart=performance.now();
   const baseline=generateLegacySchedule(...args);
+  const baselineMs=performance.now()-baselineStart;
   const start=performance.now();
   const result=generateSchedule(...args);
+  const elapsedMs=performance.now()-start;
   const before=scheduleQuality(baseline,teams,categories), after=scheduleQuality(result,teams,categories);
   for(const key of Object.keys(before)) assert.ok(after[key]<=before[key],key);
   assert.deepEqual(result.map(m=>m.id).sort(),matches.map(m=>m.id).sort());
@@ -33,7 +36,7 @@ for(const [count,courts,reserved] of [[16,2,true],[32,4,false],[64,6,false],[100
     const ids=categories.find(c=>c.id===teams.find(t=>t.id===m.team1Id).categoryId).reservedCourtIds;
     if(ids.length) assert.ok(ids.includes(m.court));
   }
-  t.diagnostic(JSON.stringify({before,after,elapsedMs:Math.round(performance.now()-start)}));
+  t.diagnostic(JSON.stringify({before,after,baselineMs:Math.round(baselineMs),elapsedMs:Math.round(elapsedMs)}));
 });
 test('les scores existants ne déclenchent pas la comparaison de variantes',()=>{
   const {teams,matches,categories,officials,courts}=fixture(16,2);
