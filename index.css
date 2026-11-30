@@ -333,3 +333,9 @@
 .schedule-next-matches { margin-top: .35rem; display: grid; gap: .3rem; }
 .schedule-next-matches li { display: grid; grid-template-columns: 1.65rem minmax(0, 1fr); align-items: start; gap: .25rem; font-size: .76rem; }
 .schedule-next-matches li span { line-height: 1.2; }
+
+.schedule-desk[data-court-count="1"] .schedule-court-grid { grid-template-columns: minmax(0, 1fr); }
+.schedule-readiness-summary { font-size: .75rem; color: var(--ui-muted); margin-top: .2rem; }
+.schedule-team-names { display: grid; gap: .1rem; margin-block: .2rem; line-height: 1.15; }
+.schedule-team-names span { overflow-wrap: anywhere; }
+.schedule-session-link { display: block; text-align: left; text-decoration: underline; margin-top: .3rem; }

@@ -185,6 +185,15 @@ const GlobalSchedule: React.FC = () => {
       }
   };
   
+  const showSessionInCalendar = (session: number) => {
+    const row = document.getElementById(`global-schedule-session-${session}`);
+    const calendar = row?.closest<HTMLElement>('.global-schedule-calendar');
+    if (!row || !calendar || !calendar.offsetHeight) return;
+    const viewport = calendar.getBoundingClientRect();
+    const scale = viewport.height / calendar.offsetHeight;
+    if (scale > 0) calendar.scrollTop += (row.getBoundingClientRect().top - viewport.top) / scale;
+  };
+
   const toggleCourtReady = (court: number) => {
     const isReady = readyCourts.includes(court);
     setReadyCourts(previous => isReady ? previous.filter(id => id !== court) : [...previous, court]);
@@ -322,7 +331,7 @@ const GlobalSchedule: React.FC = () => {
       )}
 
       <div className="global-schedule-body">
-      {showDesk && <ScheduleDesk state={state} current={currentMatches} previous={previousMatches} next={nextMatches} readyCourts={readyCourts} toggleCourtReady={toggleCourtReady} maxSession={maxSession} />}
+      {showDesk && <ScheduleDesk state={state} current={currentMatches} previous={previousMatches} next={nextMatches} readyCourts={readyCourts} toggleCourtReady={toggleCourtReady} maxSession={maxSession} showSession={showSessionInCalendar} />}
       <div className="global-schedule-calendar" tabIndex={0} role="region" aria-label="Calendrier des matchs">
       <TVMomentSettings compact />
       <div className="min-w-0 flex-1 bg-white dark:bg-gray-800 p-4 rounded-lg shadow-md">
@@ -364,7 +373,7 @@ const GlobalSchedule: React.FC = () => {
                         return (
                             <React.Fragment key={`session-${sessionKey}`}>
                                 {sessionIndex>0&&<tr aria-hidden="true" className="global-session-gap"><td colSpan={8}/></tr>}
-                                <tr className={`global-session-heading ${isCurrent ? 'bg-blue-100 dark:bg-blue-900/50' : isPast ? 'bg-gray-50 dark:bg-gray-800' : 'bg-gray-100 dark:bg-gray-700'}`}>
+                                <tr id={sessionNum > 0 ? `global-schedule-session-${sessionNum}` : undefined} className={`global-session-heading ${isCurrent ? 'bg-blue-100 dark:bg-blue-900/50' : isPast ? 'bg-gray-50 dark:bg-gray-800' : 'bg-gray-100 dark:bg-gray-700'}`}>
                                 <td colSpan={8} className="px-3 py-3">
                                     <button type="button" aria-expanded={expanded} disabled={!complete || isCurrent} onClick={() => setExpandedSessions(prev => ({ ...prev, [sessionKey]: !expanded }))}
                                         className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg font-bold text-sm mb-2 ${

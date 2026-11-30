@@ -5,7 +5,7 @@ import { officialName } from '../utils/officialAssignments';
 import SpeakerAnnouncements from './SpeakerAnnouncements';
 import { completeMatch } from '../utils/tournamentFlow';
 
-export default function ScheduleDesk({ state, next, current, previous, readyCourts, toggleCourtReady, maxSession }: {
+export default function ScheduleDesk({ state, next, current, previous, readyCourts, toggleCourtReady, maxSession, showSession }: {
   state: TournamentState;
   next: Match[];
   current: Match[];
@@ -13,11 +13,14 @@ export default function ScheduleDesk({ state, next, current, previous, readyCour
   readyCourts: number[];
   toggleCourtReady: (court: number) => void;
   maxSession: number;
+  showSession: (session: number) => void;
 }) {
   const [showSpeaker, setShowSpeaker] = useState(false);
   const liveScores = useSyncExternalStore(liveScoresChannel.subscribe, liveScoresChannel.getSnapshot);
   const teams = new Map(state.teams.map(team => [team.id, team.name]));
   const pairing = (match: Match) => `${teams.get(match.team1Id) ?? 'Équipe à confirmer'} contre ${teams.get(match.team2Id) ?? 'Équipe à confirmer'}`;
+  const readyCount = current.filter(match => match.court !== null && readyCourts.includes(match.court)).length;
+  const activeMatches = current.length;
   const upcoming = state.isTournamentStarted ? next : current;
   const missing = previous.filter(match => !completeMatch(match));
   const session = upcoming[0]?.sessionNumber;
@@ -28,12 +31,13 @@ export default function ScheduleDesk({ state, next, current, previous, readyCour
   ];
 
   return (
-    <section className="schedule-desk" aria-label="Régie du tournoi">
+    <section className="schedule-desk" data-court-count={state.numberOfCourts} aria-label="Régie du tournoi">
       <div className="schedule-courts">
         <h2 className="font-bold">{maxSession
           ? `Session ${state.currentSession} / ${maxSession} · ${state.isTournamentStarted ? 'en cours' : 'à venir'}`
           : 'Contrôle des terrains'}</h2>
-        <div className="schedule-court-grid" style={{ gridTemplateColumns: `repeat(${state.numberOfCourts > 8 ? 3 : 2}, minmax(0, 1fr))` }}>
+        {activeMatches > 0 && <p className="schedule-readiness-summary">{readyCount} / {activeMatches} terrains prêts</p>}
+        <div className="schedule-court-grid">
           {Array.from({ length: state.numberOfCourts }, (_, index) => {
             const court = index + 1;
             const match = current.find(item => item.court === court);
@@ -47,7 +51,10 @@ export default function ScheduleDesk({ state, next, current, previous, readyCour
                   <span aria-hidden="true" />{ready ? 'Prêt' : 'Attente'}
                 </button>}
               </div>
-              <p title={match ? pairing(match) : undefined}>{match ? pairing(match) : 'Terrain disponible'}</p>
+              {match ? <p className="schedule-team-names" title={pairing(match)}>
+                <span>{teams.get(match.team1Id) ?? 'Équipe à confirmer'}</span>
+                <span>{teams.get(match.team2Id) ?? 'Équipe à confirmer'}</span>
+              </p> : <p>Terrain disponible</p>}
               {match && state.enableCourtView && <p className="schedule-court-score">{finished ? `${match.score1} : ${match.score2}` : live ? `${live.score1} : ${live.score2}` : '— : —'}</p>}
               {match && <p className={finished || (state.enableCourtView && live) ? 'schedule-done' : 'schedule-waiting'}>{finished ? 'Score validé' : state.enableCourtView && live ? 'En cours' : state.isTournamentStarted ? 'Score attendu' : 'Match prévu'}</p>}
             </article>;
@@ -61,12 +68,16 @@ export default function ScheduleDesk({ state, next, current, previous, readyCour
       </section>
       <section className="schedule-card">
         <h2 className="font-bold">Vigilance</h2>
+        {maxSession > 0 && <button type="button" className="schedule-session-link" onClick={() => showSession(state.currentSession)}>Voir les matchs de la session {state.currentSession}</button>}
         {missing.length > 0
-          ? <p className="schedule-waiting">Session {state.currentSession - 1} · {missing.length} score{missing.length > 1 ? 's' : ''} manquant{missing.length > 1 ? 's' : ''}</p>
+          ? <button type="button" className="schedule-waiting schedule-session-link" onClick={() => showSession(state.currentSession - 1)}>Session {state.currentSession - 1} · {missing.length} score{missing.length > 1 ? 's' : ''} manquant{missing.length > 1 ? 's' : ''}</button>
           : <p>{previous.length ? 'Tous les scores de la session précédente sont validés.' : 'Aucune session précédente.'}</p>}
       </section>
       <section className="schedule-card">
-        <h2 className="font-bold">{state.isTournamentStarted ? 'Prochaine session' : 'Première session'}{session ? ` · ${session}` : ''}</h2>
+        <h2 className="font-bold">
+          {session ? <button type="button" className="underline" onClick={() => showSession(session)}>{state.isTournamentStarted ? 'Prochaine session' : 'Première session'} · {session}</button>
+            : state.isTournamentStarted ? 'Prochaine session' : 'Première session'}
+        </h2>
         {upcoming.length === 0 && <p>Aucune rencontre programmée.</p>}
         <ul className="schedule-next-matches">
           {upcoming.map(match => <li key={match.id} title={[
