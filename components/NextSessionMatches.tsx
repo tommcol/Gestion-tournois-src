@@ -6,7 +6,7 @@ import { useAutoFit } from '../hooks/useAutoFit';
 interface NextSessionMatchesProps {
     matches: Match[];
     teams: Team[];
-    officials: Official[];
+    officials?: Official[];
     categories: Category[];
     sessionNumber: number;
     getTeam: (teamId: string) => Team | undefined;
