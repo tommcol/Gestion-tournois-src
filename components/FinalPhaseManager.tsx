@@ -7,6 +7,7 @@ import { getAllQualifiedTeams } from '../utils/standingsLogic';
 import { Team, FinalMatch, Standing } from '../types';
 import ManualPairingsEditor from './ManualPairingsEditor';
 import SpeakerAnnouncements from './SpeakerAnnouncements';
+import FinalsEndEstimate from './FinalsEndEstimate';
 import { completeMatch, currentFinalMatches } from '../utils/tournamentFlow';
 import ScoreDialog from './ScoreDialog';
 
@@ -523,6 +524,7 @@ const FinalPhaseManager: React.FC = () => {
         <div className="flex flex-col h-[calc(100vh-6rem)]">
             <div className="shrink-0 mb-4">
                 <h1 className="text-3xl font-bold mb-4">Phase Finale</h1>
+                {isFinalPhase && <FinalsEndEstimate />}
                 {isFinalPhase && <details className="mb-3 rounded border p-2">
                     <summary className="cursor-pointer">Annonces des finales</summary>
                     <div className="mt-2 max-h-56 overflow-y-auto">
