@@ -7,7 +7,7 @@ Travaux publiés dans la [PR nº 2](https://github.com/tommcol/Gestion-tournois-
 | 01 · Calendrier | Trois commits initiaux examinés. La génération compare les variantes et propose un choix explicite du moteur historique. Six tailles testées, en comptant aussi l’attente moyenne entre deux matchs. Références `2f1a30a`, `141f653`, `6eca1be`, `f5a75b4`. | L’interface affiche le calcul jusqu’à la réponse du serveur et bloque un deuxième lancement. Vérifié dans Chromium avec huit équipes et douze matchs. Référence `5870830`. Reste le calcul hors du fil principal en mode sans serveur, les scénarios montrant un gain et audit complet des contraintes sur des profils hétérogènes. Le retour historique concerne la planification avec l’affectation des officiels en vigueur. |
 | 02 · Poules | Répartition, aperçu et identifiants de poules. Les quatre exemples du cahier des charges sont testés. Référence `7cabfc5`. | Répétition manuelle du parcours poules vers finales. |
 | 03 · Suisse | Degré exact, sans revanche ni auto-rencontre, refus des configurations impossibles et options compatibles. Test exhaustif de 2 à 35 équipes. Génération bloquée après le lancement. | Essai manuel des feuilles de route. |
-| 04 · Officiels | Groupement préalable des sessions et réduction des recherches de candidats répétées. Réaffectation au sein de chaque session quand une mission reste vacante. Le test de pénurie passe de un à deux terrains arbitrés, avec les quotas respectés. Références `18a9b54`, `64b80bf`. | Optimisation entre les sessions et mesures sur des tournois aux profils variés. |
+| 04 · Officiels | Groupement préalable des sessions et réduction des recherches de candidats répétées. Réaffectation au sein de chaque session quand une mission reste vacante. Le test de pénurie passe de un à deux terrains arbitrés, avec les quotas respectés. Références `18a9b54`, `64b80bf`. | Dans les scénarios SRC avec seulement cinq officiels, tous atteignent le plafond d’affectation autorisé et les postes restant à couvrir correspondent aux quotas. Référence `0afb4a6`. |
 | 05 · Régie | Console rétractable dans le calendrier, résultats manquants, prochaine session, accès TV, scores validés dans le bandeau. Référence `d2467f7`. | Intégration complète des commandes, état de sauvegarde, prolongations et expérience commune aux finales. |
 | 06 · Speaker | Suggestions locales avant le tournoi, en poules et en finales. Les annonces de finales utilisent les équipes et terrains confirmés et le vainqueur enregistré. Annonce personnalisée, priorités et acquittement. Références `d2467f7`, `2c2411e`. | Une annonce de clôture est proposée dans la vue globale après validation de tous les matchs des finales. Référence `e2670e6`. Reste à conserver les acquittements après fermeture. |
 | 07 · TV | Canevas fixe 1920 × 1080 existant. Les prochains matchs affichent les officiels extérieurs et le libellé staff/volontaire par rôle. Références `de76868`, `5fd8091`. | Essai sur écran réel, validation visuelle des noms longs, des transitions et du contrôle TV. |
@@ -15,7 +15,7 @@ Travaux publiés dans la [PR nº 2](https://github.com/tommcol/Gestion-tournois-
 | 09 · Heure de fin | Fin des poules estimée depuis le chrono commun, la pause en cours et les sessions restantes. Les finales affichent aussi leur estimation à partir des sessions restantes et du chrono commun. Elle est masquée si une rencontre reste à programmer ou part en prolongation. Le simulateur de configuration est préservé. Références `d2467f7`, `af4a6dd`. L’heure initiale et l’écart sont affichés pour les poules sur les tournois démarrés avec cette version. Référence `e2670e6`. | Heure initiale et écart pour les finales. |
 | 10 · Performances | Index des équipes dans le calendrier, mesures du calendrier et des officiels. Les tests réseau existants couvrent les échanges incrémentaux. | Mesures mémoire, interface, temps de démarrage et Windows portable. |
 | 11 · Bilan | Bilan consultable après les poules avec équipes, joueurs, terrains, missions, forfaits et scores des finales validées. Référence `4df594b`. | Durée réelle et impression dédiée. |
-| 12 · Validation | Compilation TypeScript et Vite réussie. 84 tests réussis, dont serveur de production, synchronisation incrémentale, finales, archives et lecture des sauvegardes. La [compilation Windows de la version précédente](https://github.com/tommcol/Gestion-tournois-src/actions/runs/46488456741) a réussi. | Répétition avec quatre équipes et un terrain dans Chromium. Génération et lancement en régie, TV et poste ouverts, score transmis par le protocole terrain, six matchs de poules, tableau final terminé et TV rechargée. La saisie de fin de tournoi a été automatisée par le protocole local. Restent les prolongations, forfaits et coupure réseau en interface, la répétition physique et le portable Windows après réaffectation. |
+| 12 · Validation | Compilation TypeScript et Vite réussie. 87 tests réussis, dont serveur de production, synchronisation incrémentale, finales, archives et lecture des sauvegardes. La [compilation Windows de la version précédente](https://github.com/tommcol/Gestion-tournois-src/actions/runs/46493093622) a réussi. | Répétition avec quatre équipes et un terrain dans Chromium. Génération et lancement en régie, TV et poste ouverts, score transmis par le protocole terrain, six matchs de poules, tableau final terminé et TV rechargée. La saisie de fin de tournoi a été automatisée par le protocole local. Forfait depuis la régie, prolongation à deux points, coupure du réseau du poste pendant l’envoi et redémarrage du serveur vérifiés. Correction du poste bloqué sur un ancien match validé par la régie. Référence `0afb4a6`. Restent la répétition physique et le portable Windows après ce correctif. |
 
 ## Temps mesurés
 
@@ -31,3 +31,15 @@ Scénarios synthétiques. Les deux colonnes calendrier comparent une exécution 
 | 300 / 16 | 426 ms | 961 ms | 600,0 ms | 428,9 ms |
 
 La comparaison n’a apporté aucun gain de qualité sur ces exemples. Les mesures servent à comparer les versions dans l’environnement de test, elles ne prédisent pas les temps sur l’ordinateur du tournoi.
+
+## Formats utilisés pour la dernière vérification SRC
+
+Les simulations utilisent quatre terrains et des poules de cinq. Dans les scénarios jeunes, deux terrains sont réservés à chaque catégorie.
+
+| Tournoi | Équipes | Matchs de poules | Sessions | Conflits de terrain, d’équipe ou d’officiel |
+|---|---:|---:|---:|---:|
+| Adultes | 30 | 60 | 15 | 0 |
+| Jeunes | 15 + 15 | 60 | 15 | 0 |
+| Jeunes, essai de marge | 30 + 30 | 120 | 30 | 0 |
+
+Les matchs de la répétition navigateur ont été joués sur un scénario distinct de quatre équipes. Aucun tournoi réel n’a été modifié.
