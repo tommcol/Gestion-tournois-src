@@ -76,6 +76,20 @@ test('le serveur production démarre et archive la session quittée', async () =
     const backup = JSON.parse(await readFile(path.join(dataDir, 'backups', backupName), 'utf8'));
     assert.equal(backup.currentSession, 1);
     assert.equal(backup.marker, 'session-one');
+
+    for (let session = 3; session <= 8; session++) {
+      socket.emit('update_state', { currentSession: session, matches: [], finalMatches: {} });
+    }
+    const names = await waitFor(async () => {
+      const files = await readdir(path.join(dataDir, 'backups'));
+      const archives = files.filter(name => name.endsWith('.json'));
+      return archives.length === 7 ? archives : false;
+    });
+    assert.ok(names.includes(backupName));
+    for (const name of names) {
+      const saved = JSON.parse(await readFile(path.join(dataDir, 'backups', name), 'utf8'));
+      assert.ok(saved.currentSession >= 1 && saved.currentSession <= 7);
+    }
   } finally {
     if (socket) socket.close();
     if (server.exitCode === null) {
