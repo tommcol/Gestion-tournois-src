@@ -10,6 +10,7 @@ import express from 'express';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
 import path from 'path';
+import { randomUUID } from 'node:crypto';
 import fs from 'fs';
 import cors from 'cors';
 import { getPreviousSessionSnapshot } from './utils/sessionSnapshot';
@@ -131,40 +132,20 @@ async function startServer() {
         }
     }
 
-    const cleanupSnapshots = () => {
-        if (!fs.existsSync(BACKUPS_DIR)) return;
+    const saveSnapshot = async (state: any, sessionNum: number) => {
+        await fs.promises.mkdir(BACKUPS_DIR, { recursive: true });
+        const target = path.join(BACKUPS_DIR, `tournament_data_session_${sessionNum}_${Date.now()}_${randomUUID()}.json`);
+        const temporary = target + '.tmp';
         try {
-            const files = fs.readdirSync(BACKUPS_DIR)
-                .filter(f => f.startsWith('tournament_data_session_') && f.endsWith('.json'))
-                .map(f => ({
-                    name: f,
-                    time: fs.statSync(path.join(BACKUPS_DIR, f)).mtime.getTime()
-                }))
-                .sort((a, b) => b.time - a.time);
-
-            if (files.length > 5) {
-                files.slice(5).forEach(f => {
-                    fs.unlinkSync(path.join(BACKUPS_DIR, f.name));
-                    console.log(`Deleted old snapshot: ${f.name}`);
-                });
-            }
-        } catch (e) {
-            console.error('Failed to cleanup snapshots:', e);
+            await fs.promises.writeFile(temporary, JSON.stringify(state));
+            await fs.promises.rename(temporary, target);
+        } catch (error) {
+            await fs.promises.rm(temporary, { force: true }).catch(() => {});
+            throw error;
         }
     };
-
-    const saveSnapshot = async (state: any, sessionNum: number) => {
-        try {
-            if (!fs.existsSync(BACKUPS_DIR)) {
-                await fs.promises.mkdir(BACKUPS_DIR, { recursive: true });
-            }
-            const fileName = `tournament_data_session_${sessionNum}_${Date.now()}.json`;
-            await fs.promises.writeFile(path.join(BACKUPS_DIR, fileName), JSON.stringify(state));
-            console.log(`Created snapshot for session ${sessionNum}`);
-            cleanupSnapshots();
-        } catch (e) {
-            console.error('Failed to save snapshot:', e);
-        }
+    const archiveSession = (state: any, sessionNum: number) => {
+        void saveSnapshot(state, sessionNum).catch(error => console.error('Échec de la sauvegarde de session :', error));
     };
 
     // Les accusés de réception sont sauvegardés avec le tournoi : un renvoi après
@@ -264,16 +245,20 @@ async function startServer() {
                     const issue = target ? finalMatchStartIssue(previous, target) : 'Match introuvable.';
                     if (issue) return acknowledge({ status: 'rejected', error: issue });
                 }
+                if (['START_TOURNAMENT', 'FINISH_POOL_STAGE', 'START_FINAL_PHASE', 'CLEAR_DATA', 'RESET_TOURNAMENT'].includes(action.type)) {
+                    await saveSnapshot(previous, previous.currentSession);
+                    if (previous !== tournamentState) return acknowledge({ status: 'retry' });
+                }
                 const next = tournamentReducer(previous, action);
                 const snapshot = getPreviousSessionSnapshot(previous, next);
                 tournamentState = next;
                 if (snapshot) {
-                    void saveSnapshot(snapshot.state, snapshot.sessionNumber);
+                    archiveSession(snapshot.state, snapshot.sessionNumber);
                     courtReadyStatus = {}; liveScoresState = {}; io.emit('courts_reset');
                 }
                 recentActions = [...recentActions.slice(-511), id];
                 broadcastState(previous);
-                const durable = saveState(['UPDATE_MATCH_SCORE', 'UPDATE_FINAL_MATCH_SCORE', 'SET_STATE', 'NEXT_SESSION', 'PREVIOUS_SESSION', 'CLEAR_DATA', 'RESET_TOURNAMENT'].includes(action.type));
+                const durable = saveState(['UPDATE_MATCH_SCORE', 'UPDATE_FINAL_MATCH_SCORE', 'SET_STATE', 'NEXT_SESSION', 'PREVIOUS_SESSION', 'START_TOURNAMENT', 'FINISH_POOL_STAGE', 'START_FINAL_PHASE', 'CLEAR_DATA', 'RESET_TOURNAMENT'].includes(action.type));
                 activeActions.set(id, durable);
                 try { await durable; acknowledge({ status: 'received' }); }
                 catch { acknowledge({ status: 'retry' }); }
@@ -326,7 +311,7 @@ async function startServer() {
             tournamentState.standings = calculateAllStandings(tournamentState.pools || [], tournamentState.matches);
             const sessionSnapshot = getPreviousSessionSnapshot(previousState, newState);
             if (sessionSnapshot) {
-                void saveSnapshot(sessionSnapshot.state, sessionSnapshot.sessionNumber);
+                archiveSession(sessionSnapshot.state, sessionSnapshot.sessionNumber);
                 courtReadyStatus = {};
                 liveScoresState = {};
                 io.emit('courts_reset');
