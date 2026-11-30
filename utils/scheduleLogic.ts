@@ -214,7 +214,7 @@ export function scheduleQuality(matches: Match[], teams: Team[], categories: Cat
             duties.get(team)!.add(m.sessionNumber);
         }
     }
-    let longestWait = 0, consecutive = 0, noRest = 0, uneven = 0;
+    let longestWait = 0, consecutive = 0, noRest = 0, uneven = 0, totalWait = 0, intervals = 0;
     for (const [id, times] of games) {
         times.sort((a,b) => a-b);
         const gaps = times.slice(1).map((time,i) => time-times[i]-1);
@@ -222,6 +222,8 @@ export function scheduleQuality(matches: Match[], teams: Team[], categories: Cat
         for (let i=0; i<gaps.length; i++) {
             const gap = gaps[i];
             longestWait = Math.max(longestWait,gap);
+            totalWait += gap;
+            intervals++;
             if (!gap) consecutive++;
             uneven += (gap-mean)**2;
             let rest = gap;
@@ -229,7 +231,7 @@ export function scheduleQuality(matches: Match[], teams: Team[], categories: Cat
             if (rest <= 0) noRest++;
         }
     }
-    return { unscheduled, sessions, vacant, vacanciesRef, longestWait, consecutive, noRest, uneven };
+    return { unscheduled, sessions, vacant, vacanciesRef, longestWait, averageWait: totalWait / Math.max(1, intervals), consecutive, noRest, uneven };
 }
 
 export const generateLegacySchedule = (matches: Match[], teams: Team[], courts: number, categories: Category[], officials: Official[] = []) =>
