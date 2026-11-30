@@ -282,11 +282,20 @@ async function startServer() {
                 }
                 const next = tournamentReducer(previous, action);
                 const snapshot = getPreviousSessionSnapshot(previous, next);
+                if (action.type === 'SET_STATE') {
+                    const resetClock: ClockSnapshot = {
+                        type: 'timer_reset', session: next.currentSession, finals: !!next.isFinalPhase,
+                        payload: { timeLeft: next.timerDuration }, matchIds: [],
+                    };
+                    saveAuxiliary(CLOCK_FILE, resetClock);
+                    clock = resetClock;
+                }
                 tournamentState = next;
-                if (snapshot) {
-                    archiveSession(snapshot.state, snapshot.sessionNumber);
+                if (snapshot) archiveSession(snapshot.state, snapshot.sessionNumber);
+                if (snapshot || action.type === 'SET_STATE') {
                     courtReadyStatus = {}; liveScoresState = {}; io.emit('courts_reset');
                 }
+                if (action.type === 'SET_STATE') io.emit('timer_sync', clock);
                 recentActions = [...recentActions.slice(-511), id];
                 broadcastState(previous);
                 const durable = saveState(['UPDATE_MATCH_SCORE', 'UPDATE_FINAL_MATCH_SCORE', 'SET_STATE', 'NEXT_SESSION', 'PREVIOUS_SESSION', 'START_TOURNAMENT', 'FINISH_POOL_STAGE', 'START_FINAL_PHASE', 'CLEAR_DATA', 'RESET_TOURNAMENT'].includes(action.type));

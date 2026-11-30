@@ -98,6 +98,23 @@ test('le serveur production démarre et archive la session quittée', async () =
       const saved = JSON.parse(await readFile(path.join(dataDir, 'backups', name), 'utf8'));
       assert.ok(saved.currentSession >= 1 && saved.currentSession <= 7);
     }
+
+    await waitFor(async () => JSON.parse(await readFile(path.join(dataDir, 'tournament_data.json'), 'utf8')).currentSession === 8);
+    const reset = once(socket, 'timer_sync');
+    const restored = await socket.timeout(3000).emitWithAck('tournament_action', {
+      id: 'restore-archive-test',
+      action: { type: 'SET_STATE', payload: { ...JSON.parse(opened.text), categories: [], teams: [], pools: [], timerDuration: 600 } }
+    });
+    assert.equal(restored.status, 'received');
+    assert.equal((await reset)[0].type, 'timer_reset');
+    const active = JSON.parse(await readFile(path.join(dataDir, 'tournament_data.json'), 'utf8'));
+    assert.equal(active.marker, 'session-one');
+    const afterRestore = await socket.timeout(3000).emitWithAck('backup_list');
+    const safety = afterRestore.archives.find(archive => archive.session === 8);
+    assert.ok(safety, 'la session remplacée reste disponible');
+    const currentClock = JSON.parse(await readFile(path.join(dataDir, 'timer_state.json'), 'utf8'));
+    assert.equal(currentClock.session, 1);
+    assert.deepEqual(currentClock.matchIds, []);
   } finally {
     if (socket) socket.close();
     if (server.exitCode === null) {
