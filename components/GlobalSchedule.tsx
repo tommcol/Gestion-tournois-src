@@ -4,7 +4,7 @@ import ScheduleMatchRow, { QuickScore } from './ScheduleMatchRow';
 
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useOfficialClock, useTournament } from '../context/TournamentContext';
-import { completeMatch, remainingSeconds, sessionCanCollapse } from '../utils/tournamentFlow';
+import { remainingSeconds, sessionCanCollapse } from '../utils/tournamentFlow';
 import TVMomentSettings from './TVMomentSettings';
 import TournamentSummary from './TournamentSummary';
 import ScheduleDesk from './ScheduleDesk';
@@ -17,7 +17,7 @@ const EMPTY_QUICK_SCORE: QuickScore = { s1: 0, s2: 0 };
 
 const GlobalSchedule: React.FC = () => {
   const { state, dispatch, socket } = useTournament();
-  const { categories, teams, matches, pools, currentSession: currentSessionState, isPoolStageFinished, isTournamentStarted, numberOfCourts } = state;
+  const { categories, teams, matches, pools, currentSession: currentSessionState, isPoolStageFinished, isTournamentStarted } = state;
   const clock = useOfficialClock();
   const [showDesk, setShowDesk] = useState(true);
   const [expandedSessions, setExpandedSessions] = useState<Record<string, boolean>>({});
@@ -158,7 +158,6 @@ const GlobalSchedule: React.FC = () => {
       return Math.max(0, ...matches.map(m => m.sessionNumber || 0));
   }, [matches]);
 
-  const finishedCount = useMemo(() => matches.filter(completeMatch).length, [matches]);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
       if (!isTournamentStarted) return;
@@ -177,6 +176,7 @@ const GlobalSchedule: React.FC = () => {
   const formatTime = (time: number) => new Date(time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const drift = estimate && state.plannedPoolEndAt ? Math.round((estimate - state.plannedPoolEndAt) / 60000) : null;
   const currentMatches = matchesBySession.find(([id]) => id === String(currentSessionState))?.[1] ?? [];
+  const previousMatches = matchesBySession.find(([id]) => id === String(currentSessionState - 1))?.[1] ?? [];
   const nextMatches = matchesBySession.find(([id]) => id === String(currentSessionState + 1))?.[1] ?? [];
 
   const handleFinishPoolStage = () => {
@@ -185,6 +185,13 @@ const GlobalSchedule: React.FC = () => {
       }
   };
   
+  const toggleCourtReady = (court: number) => {
+    const isReady = readyCourts.includes(court);
+    setReadyCourts(previous => isReady ? previous.filter(id => id !== court) : [...previous, court]);
+    if (isReady) socket?.emit('court_ready_cancel', { court });
+    else socket?.emit('court_ready', { court, matchId: null, manual: true });
+  };
+
   return (
     <div className="global-schedule">
       <div className="flex justify-between items-center mb-6">
@@ -251,52 +258,9 @@ const GlobalSchedule: React.FC = () => {
       )}
 
        {hasBeenScheduled && (
-        <div className="sticky top-0 z-20 bg-gray-50 dark:bg-gray-900 pb-4 pt-2 -mx-4 px-4">
-          <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-md border-2 border-blue-500/20">
-            <h3 className="text-lg font-semibold mb-2">Contrôle des Sessions</h3>
-            <div className="flex flex-wrap items-center gap-4 p-3 bg-gray-100 dark:bg-gray-700 rounded-md">
-              <div className="flex-grow flex flex-wrap items-center gap-4">
-                <div>
-                  Session en cours: <span className="font-bold text-xl">{currentSessionState}</span> / {maxSession}
-                </div>
-
-                {hasBeenScheduled && numberOfCourts > 0 && (
-                  <div className="flex items-center gap-3 px-3 py-1 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-gray-600">
-                    <span className="text-xs font-bold text-gray-500 uppercase">Terrains :</span>
-                    <div className="flex gap-2">
-                        {Array.from({ length: numberOfCourts }, (_, i) => i + 1).map(court => {
-                          const isReady = readyCourts.includes(court);
-                          return (
-                            <button
-                                key={court}
-                                onClick={() => {
-                                    if (isReady) {
-                                        // Dévalider le terrain
-                                        setReadyCourts(prev => prev.filter(c => c !== court));
-                                        socket?.emit('court_ready_cancel', { court });
-                                    } else {
-                                        // Valider le terrain manuellement
-                                        setReadyCourts(prev => [...prev, court]);
-                                        socket?.emit('court_ready', { court, matchId: null, manual: true });
-                                    }
-                                }}
-                                title={isReady ? `Annuler terrain ${court}` : `Valider terrain ${court} manuellement`}
-                                className={`flex items-center gap-1.5 px-2 py-1 rounded-md border transition-all cursor-pointer ${
-                                    isReady 
-                                        ? 'bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800 text-green-600 dark:text-green-400' 
-                                        : 'bg-transparent border-gray-200 dark:border-gray-700 text-gray-400'
-                                }`}
-                            >
-                              <div className={`w-2.5 h-2.5 rounded-full ${isReady ? 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]' : 'bg-gray-300 dark:bg-gray-600'}`}></div>
-                              <span className="text-[10px] font-black uppercase">T{court}</span>
-                            </button>
-                          );
-                        })}
-                    </div>
-                  </div>
-                )}
-
-                <div className="text-sm">{finishedCount} / {matches.length} scores validés</div>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-500/20 bg-white px-3 py-2">
+              <div className="flex flex-wrap items-center gap-3">
+                {!showDesk && <span className="font-bold">Session {currentSessionState} / {maxSession}</span>}
                 {estimate && (
                   <div className="flex items-center gap-2 px-3 py-1 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
                     <span className="text-purple-600 dark:text-purple-400 text-sm">Fin des poules estimée :</span>
@@ -354,14 +318,11 @@ const GlobalSchedule: React.FC = () => {
                   Réinitialiser
                   </button>
               </div>
-            </div>
-          </div>
         </div>
       )}
 
-
       <div className="global-schedule-body">
-      {showDesk && <ScheduleDesk state={state} current={currentMatches} next={nextMatches} showTV={() => setShowTVControls(value => !value)} />}
+      {showDesk && <ScheduleDesk state={state} current={currentMatches} previous={previousMatches} next={nextMatches} readyCourts={readyCourts} toggleCourtReady={toggleCourtReady} maxSession={maxSession} />}
       <div className="global-schedule-calendar" tabIndex={0} role="region" aria-label="Calendrier des matchs">
       <TVMomentSettings compact />
       <div className="min-w-0 flex-1 bg-white dark:bg-gray-800 p-4 rounded-lg shadow-md">

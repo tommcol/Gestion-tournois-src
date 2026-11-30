@@ -318,3 +318,18 @@
 .schedule-step { width: 1.7rem; height: 1.7rem; flex: 0 0 1.7rem; border-radius: .45rem; line-height: 1; }
 .schedule-quick-value { min-width: 1.25rem; font-size: 1.1rem; line-height: 1; }
 .schedule-validate { padding: .3rem .55rem; border-radius: .45rem; white-space: nowrap; }
+
+.schedule-ready {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  font-size: .65rem;
+  white-space: nowrap;
+  color: #c5c7ce;
+}
+.schedule-ready span { width: .5rem; height: .5rem; border-radius: 50%; background: #64748b; }
+.schedule-ready[aria-pressed="true"] { color: #86efac; }
+.schedule-ready[aria-pressed="true"] span { background: #4ade80; }
+.schedule-next-matches { margin-top: .35rem; display: grid; gap: .3rem; }
+.schedule-next-matches li { display: grid; grid-template-columns: 1.65rem minmax(0, 1fr); align-items: start; gap: .25rem; font-size: .76rem; }
+.schedule-next-matches li span { line-height: 1.2; }
