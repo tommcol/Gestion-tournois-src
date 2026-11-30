@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Match, TournamentState } from '../types';
 import { officialName } from '../utils/officialAssignments';
+import SpeakerAnnouncements from './SpeakerAnnouncements';
 import { completeMatch } from '../utils/tournamentFlow';
 
 export default function ScheduleDesk({ state, next, current, showTV }: {
@@ -9,8 +10,6 @@ export default function ScheduleDesk({ state, next, current, showTV }: {
   current: Match[];
   showTV: () => void;
 }) {
-  const [handled, setHandled] = useState<Record<string, string>>({});
-  const [custom, setCustom] = useState('');
   const teams = new Map(state.teams.map(team => [team.id, team.name]));
   const pairing = (match: Match) => `${teams.get(match.team1Id) ?? 'Équipe à confirmer'} contre ${teams.get(match.team2Id) ?? 'Équipe à confirmer'}`;
   const upcoming = state.isTournamentStarted ? next : current;
@@ -21,7 +20,6 @@ export default function ScheduleDesk({ state, next, current, showTV }: {
     !state.isTournamentStarted && { id: 'welcome', text: `Bienvenue au tournoi ${state.tournamentName} ! Merci aux bénévoles et à nos partenaires.` },
     session && { id: `call-${session}`, text: `Session ${session}. ${upcoming.map(match => `Terrain ${match.court}, ${pairing(match)}.`).join(' ')} Arbitres et marqueurs, merci de rejoindre vos terrains.` },
     state.isPoolStageFinished && { id: 'pools-over', text: 'La phase de poules est terminée. Retrouvez les classements sur les écrans du tournoi.' },
-    custom.trim() && { id: 'custom', text: custom.trim() },
   ];
 
   return (
@@ -41,24 +39,7 @@ export default function ScheduleDesk({ state, next, current, showTV }: {
           </li>)}
         </ul>
       </section>
-      <section>
-        <h2 className="font-bold">Assistant speaker</h2>
-        {announcements.map(announcement => {
-          if (!announcement || handled[announcement.id] === announcement.text) return null;
-          const markHandled = () => setHandled(previous => ({ ...previous, [announcement.id]: announcement.text }));
-          return <div key={announcement.id} className="my-2 rounded border border-slate-400 p-2 text-sm">
-            <p className="text-xs font-semibold">{announcement.id.startsWith('call-') ? 'Prioritaire' : 'Facultatif'}</p>
-            <p>{announcement.text}</p>
-            <div className="mt-2 flex gap-3">
-              <button className="underline" type="button" onClick={markHandled}>Annoncée</button>
-              <button className="underline" type="button" onClick={markHandled}>Ignorer</button>
-            </div>
-          </div>;
-        })}
-        <label className="block text-sm">Annonce personnalisée
-          <textarea value={custom} onChange={event => setCustom(event.target.value)} maxLength={800} className="block w-full rounded border border-slate-400 bg-transparent p-2" />
-        </label>
-      </section>
+      <SpeakerAnnouncements announcements={announcements.filter((entry): entry is { id: string; text: string } => Boolean(entry))} />
       <button type="button" className="underline" onClick={showTV}>Contrôle TV</button>
     </aside>
   );

@@ -6,6 +6,8 @@ import { useTournament } from '../context/TournamentContext';
 import { getAllQualifiedTeams } from '../utils/standingsLogic';
 import { Team, FinalMatch, Standing } from '../types';
 import ManualPairingsEditor from './ManualPairingsEditor';
+import SpeakerAnnouncements from './SpeakerAnnouncements';
+import { completeMatch, currentFinalMatches } from '../utils/tournamentFlow';
 import ScoreDialog from './ScoreDialog';
 
 const roundNames: Record<FinalMatch['round'], string> = {
@@ -488,6 +490,32 @@ const FinalPhaseManager: React.FC = () => {
         )
     };
     
+    const finalAnnouncements = useMemo(() => {
+        if (!isFinalPhase) return [];
+        const teamsById = new Map(teams.map(team => [team.id, team.name]));
+        const currentCategories = jourJView ? categories : categories.filter(category => category.id === selectedCategoryId);
+        return currentCategories.flatMap(category => {
+            const games = state.finalMatches[category.id] ?? [];
+            const calls = currentFinalMatches(games).flatMap(match => {
+                if (completeMatch(match) || !match.court || !match.team1Id || !match.team2Id) return [];
+                const first = teamsById.get(match.team1Id);
+                const second = teamsById.get(match.team2Id);
+                return first && second ? [{
+                    id: `final-call-${match.id}`,
+                    text: `${roundNames[match.round]}, ${category.name}. Terrain ${match.court}, ${first} contre ${second}.`,
+                    priority: true,
+                }] : [];
+            });
+            const last = games.find(match => match.round === 'final' && completeMatch(match));
+            const winner = last?.winnerId ? teamsById.get(last.winnerId) : undefined;
+            return winner && last ? [...calls, {
+                id: `winner-${last.id}`,
+                text: `Bravo à ${winner}, qui remporte la catégorie ${category.name} !`,
+                priority: false,
+            }] : calls;
+        });
+    }, [isFinalPhase, teams, jourJView, categories, selectedCategoryId, state.finalMatches]);
+
     const team1 = editingMatch ? getTeam(editingMatch.team1Id) : null;
     const team2 = editingMatch ? getTeam(editingMatch.team2Id) : null;
 
@@ -495,6 +523,12 @@ const FinalPhaseManager: React.FC = () => {
         <div className="flex flex-col h-[calc(100vh-6rem)]">
             <div className="shrink-0 mb-4">
                 <h1 className="text-3xl font-bold mb-4">Phase Finale</h1>
+                {isFinalPhase && <details className="mb-3 rounded border p-2">
+                    <summary className="cursor-pointer">Annonces des finales</summary>
+                    <div className="mt-2 max-h-56 overflow-y-auto">
+                        <SpeakerAnnouncements announcements={finalAnnouncements} />
+                    </div>
+                </details>}
 
                 {/* ONGLETS TOUJOURS VISIBLES EN HAUT */}
                 <div role="tablist" className="flex items-center gap-2 flex-wrap border-b border-gray-200 dark:border-gray-700 pb-3 flex-shrink-0">
