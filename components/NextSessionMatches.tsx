@@ -1,10 +1,12 @@
-import React, { useMemo } from 'react';
-import { Match, Team, Category, Player } from '../types';
+import React from 'react';
+import { Match, Team, Category, Official } from '../types';
+import { officialName, OfficialRole } from '../utils/officialAssignments';
 import { useAutoFit } from '../hooks/useAutoFit';
 
 interface NextSessionMatchesProps {
     matches: Match[];
     teams: Team[];
+    officials: Official[];
     categories: Category[];
     sessionNumber: number;
     getTeam: (teamId: string) => Team | undefined;
@@ -13,7 +15,7 @@ interface NextSessionMatchesProps {
     showScorer: boolean;
 }
 
-const NextSessionMatches: React.FC<NextSessionMatchesProps> = ({ matches, teams, categories, sessionNumber, getTeam, page, showReferee, showScorer }) => {
+const NextSessionMatches: React.FC<NextSessionMatchesProps> = ({ matches, teams, officials, categories, sessionNumber, getTeam, page, showReferee, showScorer }) => {
     const MATCHES_PER_PAGE = 4;
     const totalPages = Math.ceil(matches.length / MATCHES_PER_PAGE);
 
@@ -22,39 +24,10 @@ const NextSessionMatches: React.FC<NextSessionMatchesProps> = ({ matches, teams,
         return matches.slice(start, start + MATCHES_PER_PAGE);
     }, [matches, page]);
 
-    const playerInfoMap = useMemo(() => {
-        const map = new Map<string, { player: Player; team: Team; category: Category }>();
-        const categoryMap = new Map<string, Category>(categories.map(c => [c.id, c]));
-        teams.forEach(team => {
-            const category = categoryMap.get(team.categoryId);
-            if (category) {
-                team.players.forEach(player => {
-                    map.set(player.id, { player, team, category });
-                });
-            }
-        });
-        return map;
-    }, [teams, categories]);
-    
-    const renderOfficial = (playerId: string | null | undefined) => {
-        // Si un joueur réel est assigné
-        if (playerId && playerId !== 'Staff' && playerId !== '') {
-            const info = playerInfoMap.get(playerId);
-            if (info) {
-                return (
-                    <span className="font-bold text-white" style={{ fontSize: `${fontSize}px` }}>
-                        {info.player.firstName} {info.player.lastName}
-                    </span>
-                );
-            }
-        }
-        // Sinon toujours afficher Staff / Volontaire
-        return (
-            <span className="font-bold text-white" style={{ fontSize: `${fontSize}px` }}>
-                Staff / Volontaire
-            </span>
-        );
-    };
+    const renderOfficial = (id: string | null, role: OfficialRole) =>
+        <span className="block min-w-0 break-words leading-tight text-white font-bold" style={{ fontSize }}>
+            {officialName({ teams, officials }, id, role)}
+        </span>;
 
     const matchCount = visibleMatches.length || 1;
 
@@ -146,7 +119,7 @@ const NextSessionMatches: React.FC<NextSessionMatchesProps> = ({ matches, teams,
                                 <div className="w-[25%] flex items-center px-3 border-l border-gray-700/30">
                                     <div className="bg-gray-900/50 w-full h-[70%] flex items-center px-4 rounded-xl border border-gray-700/30 overflow-hidden">
                                         <div className="truncate font-bold text-gray-200" style={{ fontSize: `${officialFontSize}px` }}>
-                                            {renderOfficial(match.refereeId)}
+                                            {renderOfficial(match.refereeId, 'Arbitre')}
                                         </div>
                                     </div>
                                 </div>
@@ -155,7 +128,7 @@ const NextSessionMatches: React.FC<NextSessionMatchesProps> = ({ matches, teams,
                                 <div className="w-[25%] flex items-center px-3 border-l border-gray-700/30">
                                     <div className="bg-gray-900/50 w-full h-[70%] flex items-center px-4 rounded-xl border border-gray-700/30 overflow-hidden">
                                         <div className="truncate font-bold text-gray-200" style={{ fontSize: `${officialFontSize}px` }}>
-                                            {renderOfficial(match.scorerId)}
+                                            {renderOfficial(match.scorerId, 'Marqueur')}
                                         </div>
                                     </div>
                                 </div>
