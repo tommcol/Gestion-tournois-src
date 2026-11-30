@@ -1,12 +1,17 @@
-import { assignPoolOfficials } from './officialAssignments';
+import { reassignOfficials } from './officialAssignments';
 
-import { Team, Match, Category, FinalMatch } from '../types';
+import { Team, Match, Category, FinalMatch, Official, TournamentState } from '../types';
 
-export const generateSchedule = (
+type Weights = readonly [number, number, number];
+
+// Le moteur historique reste le premier candidat et le point de comparaison.
+const buildSchedule = (
     matchesToSchedule: Match[], 
     allTeams: Team[], 
     numberOfCourts: number, 
     categories: Category[],
+    weights: Weights,
+    officials: Official[],
 ): Match[] => {
     const finishedMatchData = new Map<string, { score1: number | null; score2: number | null; refereeId: string | null; scorerId: string | null }>();
     matchesToSchedule.forEach(m => {
@@ -133,9 +138,9 @@ export const generateSchedule = (
 
                     const reposInsuffisant = (lastPlayed1 === sessionNumber - 1) || (lastPlayed2 === sessionNumber - 1);
 
-                    const score = (retard1 + retard2) * 100 
-                                - (ecartQuota1 + ecartQuota2) * 80 
-                                - (reposInsuffisant ? 200 : 0);
+                    const score = (retard1 + retard2) * weights[0] 
+                                - (ecartQuota1 + ecartQuota2) * weights[1] 
+                                - (reposInsuffisant ? weights[2] : 0);
 
                     if (score > bestScore) {
                         bestScore = score;
@@ -180,7 +185,72 @@ export const generateSchedule = (
         }
     });
 
-    return assignPoolOfficials(scheduledMatches, allTeams, categories);
+    return reassignOfficials({ matches: scheduledMatches, teams: allTeams, categories, officials, finalMatches: {}, currentSession: 1, isTournamentStarted: false } as TournamentState).matches;
+};
+
+
+/** Tous les indicateurs sont à minimiser. Un service d'arbitrage n'est pas du repos. */
+export function scheduleQuality(matches: Match[], teams: Team[], categories: Category[]) {
+    const categoryById = new Map(categories.map(c => [c.id, c]));
+    const teamById = new Map(teams.map(t => [t.id, t]));
+    const playerTeam = new Map(teams.flatMap(t => t.players.map(p => [p.id, t.id] as const)));
+    const games = new Map<string, number[]>();
+    const duties = new Map<string, Set<number>>();
+    let unscheduled = 0, sessions = 0, vacant = 0, vacanciesRef = 0;
+    for (const m of matches) {
+        if (!m.sessionNumber || !m.court) { unscheduled++; continue; }
+        sessions = Math.max(sessions, m.sessionNumber);
+        const cat = categoryById.get(teamById.get(m.team1Id)?.categoryId || '');
+        if (cat?.isRefereeMandatory && (!m.refereeId || m.refereeId === 'Staff')) { vacant++; vacanciesRef++; }
+        if (cat?.isScorerMandatory && (!m.scorerId || m.scorerId === 'Staff')) vacant++;
+        for (const id of [m.team1Id, m.team2Id]) {
+            if (!games.has(id)) games.set(id, []);
+            games.get(id)!.push(m.sessionNumber);
+        }
+        for (const id of [m.refereeId, m.scorerId]) {
+            const team = id && playerTeam.get(id);
+            if (!team) continue;
+            if (!duties.has(team)) duties.set(team, new Set());
+            duties.get(team)!.add(m.sessionNumber);
+        }
+    }
+    let longestWait = 0, consecutive = 0, noRest = 0, uneven = 0;
+    for (const [id, times] of games) {
+        times.sort((a,b) => a-b);
+        const gaps = times.slice(1).map((time,i) => time-times[i]-1);
+        const mean = gaps.reduce((sum,gap) => sum+gap,0)/Math.max(1,gaps.length);
+        for (let i=0; i<gaps.length; i++) {
+            const gap = gaps[i];
+            longestWait = Math.max(longestWait,gap);
+            if (!gap) consecutive++;
+            uneven += (gap-mean)**2;
+            let rest = gap;
+            for (const duty of duties.get(id) || []) if (duty>times[i] && duty<times[i+1]) rest--;
+            if (rest <= 0) noRest++;
+        }
+    }
+    return { unscheduled, sessions, vacant, vacanciesRef, longestWait, consecutive, noRest, uneven };
+}
+
+export const generateLegacySchedule = (matches: Match[], teams: Team[], courts: number, categories: Category[], officials: Official[] = []) =>
+    buildSchedule(matches, teams, courts, categories, [100,80,200], officials);
+
+/** Variantes bornées et déterministes. Ne jamais sacrifier un indicateur pour un autre. */
+export const generateSchedule = (matches: Match[], teams: Team[], courts: number, categories: Category[], officials: Official[] = []): Match[] => {
+    let best = generateLegacySchedule(matches, teams, courts, categories, officials);
+    if (!matches.length || matches.some(m => m.status === 'finished') || !Number.isInteger(courts) || courts < 1) return best;
+    let quality = scheduleQuality(best, teams, categories);
+    const variants: Weights[] = matches.length > 500 ? [[140,80,300]] : [[140,80,300],[100,120,350],[180,60,150]];
+    for (const weights of variants) {
+        const candidate = buildSchedule(matches, teams, courts, categories, weights, officials);
+        const next = scheduleQuality(candidate, teams, categories);
+        const keys = Object.keys(quality) as (keyof typeof quality)[];
+        if (keys.every(k => next[k] <= quality[k]) && keys.some(k => next[k] < quality[k])) {
+            best = candidate;
+            quality = next;
+        }
+    }
+    return best;
 };
 
 export const scheduleFinalMatches = (
