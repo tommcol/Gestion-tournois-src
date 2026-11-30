@@ -366,8 +366,18 @@ const GlobalSchedule: React.FC = () => {
       <TVMomentSettings compact />
       <div className="min-w-0 flex-1 bg-white dark:bg-gray-800 p-4 rounded-lg shadow-md">
         {hasBeenScheduled ? (
-            <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
+            <div className="schedule-table-frame">
+            <table className="schedule-table w-full text-left">
+                <colgroup>
+                    <col className="schedule-col-pool" />
+                    <col className="schedule-col-team" />
+                    <col className="schedule-col-team" />
+                    <col className="schedule-col-score" />
+                    <col className="schedule-col-court" />
+                    <col className="schedule-col-official" />
+                    <col className="schedule-col-official" />
+                    <col className="schedule-col-actions" />
+                </colgroup>
                 <thead className="text-xs text-gray-700 dark:text-gray-400 uppercase bg-gray-50 dark:bg-gray-700">
                 <tr>
                     <th scope="col" className="px-4 py-3">Poule</th>

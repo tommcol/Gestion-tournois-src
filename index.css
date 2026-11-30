@@ -301,3 +301,20 @@
   .fixed-screen { position: static; overflow: visible; }
   .fixed-screen-canvas { position: static; transform: none !important; }
 }
+
+/* Le calendrier conserve ses huit colonnes dans le canevas fixe. */
+.schedule-table-frame { min-width: 0; }
+.schedule-table { table-layout: fixed; font-size: .82rem; }
+.schedule-col-pool { width: 6%; }
+.schedule-col-team { width: 14%; }
+.schedule-col-score { width: 7%; }
+.schedule-col-court { width: 7%; }
+.schedule-col-official { width: 10%; }
+.schedule-col-actions { width: 32%; }
+.schedule-table th, .schedule-table td { padding-inline: .5rem; overflow-wrap: anywhere; }
+.schedule-table th { font-size: .66rem; }
+.schedule-table tbody > tr:not(.global-session-heading):not(.global-session-gap) > td { padding-block: .55rem; }
+.schedule-quick-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .35rem; }
+.schedule-step { width: 1.7rem; height: 1.7rem; flex: 0 0 1.7rem; border-radius: .45rem; line-height: 1; }
+.schedule-quick-value { min-width: 1.25rem; font-size: 1.1rem; line-height: 1; }
+.schedule-validate { padding: .3rem .55rem; border-radius: .45rem; white-space: nowrap; }
