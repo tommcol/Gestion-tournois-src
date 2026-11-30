@@ -35,7 +35,13 @@ export function reassignOfficials(state: TournamentState): TournamentState {
     ...state.matches.filter(m => m.sessionNumber).map(match => ({ match, category: state.categories.find(c => c.id === teamMap.get(match.team1Id)?.categoryId), final: false, order: match.sessionNumber!, playing: new Set([match.team1Id, match.team2Id]), frozen: match.status === 'finished' || state.isTournamentStarted && (state.isFinalPhase || match.sessionNumber! <= state.currentSession) })),
     ...finals.filter(m => m.sessionNumber).map(match => ({ match, category: state.categories.find(c => c.id === match.categoryId), final: true, order: poolCount + match.sessionNumber!, playing: new Set(match.team1Id && match.team2Id ? [match.team1Id, match.team2Id] : possibleTeams(match)), frozen: match.status === 'finished' || !!match.isReady })),
   ].sort((a,b) => a.order - b.order || (a.match.court || 0) - (b.match.court || 0) || a.match.id.localeCompare(b.match.id));
-  const sessions = [...new Set(slots.map(s => s.order))];
+  const slotsBySession = new Map<number, Slot[]>();
+  for (const slot of slots) {
+    const group = slotsBySession.get(slot.order);
+    if (group) group.push(slot);
+    else slotsBySession.set(slot.order, [slot]);
+  }
+  const sessions = [...slotsBySession.keys()];
   if (!sessions.length) return state;
   const playingSessions = new Map<string,Set<number>>();
   for (const s of slots) for (const id of s.playing) { if (!playingSessions.has(id)) playingSessions.set(id,new Set()); playingSessions.get(id)!.add(s.order); }
@@ -68,8 +74,10 @@ export function reassignOfficials(state: TournamentState): TournamentState {
     }
     return true;
   };
-  for (const order of sessions) {
-    const here = slots.filter(s => s.order === order && !s.frozen);
+  for (const [index, order] of sessions.entries()) {
+    const here = slotsBySession.get(order)!.filter(slot => !slot.frozen);
+    const tableDemand = here.filter(slot => slot.category?.isScorerMandatory && slot.match.court).length;
+    const pauseDue = (person: Person) => person.external && person.used >= Math.ceil((index + 1) * person.quota / sessions.length) ? 1 : 0;
     // Every court receives its referee before any dual-role person is used at the table.
     for (const role of ['Arbitre','Marqueur'] as const) for (const s of here) {
       const field = role === 'Arbitre' ? 'refereeId' : 'scorerId';
@@ -77,12 +85,13 @@ export function reassignOfficials(state: TournamentState): TournamentState {
       const candidates = mandatory && s.match.court ? people.filter(p => allowed(p,s,role)) : [];
       // Soft pause target: rotate when another qualified person can cover the duty.
       // It never creates a vacant duty merely to respect an intermediate target.
-      const pauseDue = (p: Person) => p.external && p.used >= Math.ceil((sessions.indexOf(order)+1)*p.quota/sessions.length) ? 1 : 0;
-      const tableDemand = here.filter(slot => slot.category?.isScorerMandatory && slot.match.court).length;
-      const availableScorers = people.filter(p => here.some(slot => allowed(p,slot,'Marqueur')));
-      const restedScorers = availableScorers.filter(p => !pauseDue(p));
+      const availableScorers = role === 'Arbitre' && candidates.length && tableDemand
+        ? people.filter(person => here.some(slot => allowed(person, slot, 'Marqueur')))
+        : [];
+      const restedScorers = availableScorers.filter(person => !pauseDue(person));
       const scorerPool = restedScorers.length ? restedScorers : availableScorers;
-      const tablePressure = (p: Person) => role === 'Arbitre' && scorerPool.includes(p) && scorerPool.length <= tableDemand ? 1 : 0;
+      const scarceScorers = new Set(scorerPool.length <= tableDemand ? scorerPool : []);
+      const tablePressure = (person: Person) => Number(scarceScorers.has(person));
       candidates.sort((a,b) => {
         // Prefer scorer-only volunteers for the table, preserving scarce referees.
         const scarce = (p: Person) => role === 'Marqueur' && p.person.roles.includes('Arbitre') ? 1 : 0;
