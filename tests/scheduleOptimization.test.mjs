@@ -43,3 +43,55 @@ test('les scores existants ne déclenchent pas la comparaison de variantes',()=>
   matches[0]={...matches[0],status:'finished',score1:12,score2:10};
   assert.deepEqual(generateSchedule(matches,teams,courts,categories,officials),generateLegacySchedule(matches,teams,courts,categories,officials));
 });
+
+for (const [label, counts, courts] of [
+  ['adultes', [30], 4],
+  ['jeunes', [15, 15], 4],
+  ['jeunes, 30 par catégorie', [30, 30], 4],
+]) test(`format réel SRC : ${label}`, async t => {
+  const { tournamentReducer } = await import('../context/tournamentReducer.ts');
+  const categories = counts.map((_, index) => ({
+    ...initialData.categories[0], id: `src-${index}`, reservedCourtIds: counts.length === 2 ? [2 * index + 1, 2 * index + 2] : [],
+    isRefereeMandatory: true, isScorerMandatory: true,
+  }));
+  const teams = categories.flatMap((category, index) => Array.from({ length: counts[index] }, (_, team) => ({
+    id: `${category.id}-${team}`, name: `Équipe ${index + 1}-${team + 1}`, categoryId: category.id, players: [],
+  })));
+  const officials = Array.from({ length: 5 }, (_, index) => ({
+    id: `volunteer-${index}`, active: true, roles: index < 2 ? ['Arbitre'] : ['Arbitre', 'Marqueur'],
+  }));
+  let state = { ...structuredClone(initialData), categories, teams, officials, numberOfCourts: courts, matches: [], pools: [] };
+  for (const category of categories) {
+    state = tournamentReducer(state, {
+      type: 'GENERATE_CATEGORY_POOLS_AND_MATCHES',
+      payload: { categoryId: category.id, tournamentType: 'traditional', teamsPerPool: 5, swissMatchCount: 4, isDoubleRoundRobin: false },
+    });
+  }
+  assert.equal(state.matches.length, counts.reduce((total, count) => total + count * 2, 0));
+  const categoryByTeam = new Map(teams.map(team => [team.id, team.categoryId]));
+  const sessions = new Map();
+  const duties = new Map();
+  for (const match of state.matches) {
+    assert.ok(match.sessionNumber && match.court >= 1 && match.court <= courts);
+    const category = categories.find(item => item.id === categoryByTeam.get(match.team1Id));
+    assert.equal(categoryByTeam.get(match.team2Id), category.id);
+    assert.ok(!category.reservedCourtIds.length || category.reservedCourtIds.includes(match.court));
+    const occupied = sessions.get(match.sessionNumber) ?? new Set();
+    for (const resource of [match.court, match.team1Id, match.team2Id]) {
+      assert.ok(!occupied.has(resource));
+      occupied.add(resource);
+    }
+    for (const id of [match.refereeId, match.scorerId]) if (id && id !== 'Staff') {
+      assert.ok(!occupied.has(id));
+      occupied.add(id);
+      duties.set(id, (duties.get(id) ?? 0) + 1);
+    }
+    sessions.set(match.sessionNumber, occupied);
+  }
+  const quota = Math.round(sessions.size * 0.7);
+  for (const count of duties.values()) assert.ok(count <= quota);
+  const uncovered = scheduleQuality(state.matches, state.teams, categories).vacant;
+  // With no player officials, the five volunteers' combined quota caps coverage.
+  assert.equal(uncovered, state.matches.length * 2 - officials.length * quota);
+  t.diagnostic(`${teams.length} équipes, ${state.matches.length} matchs, ${sessions.size} sessions, ${scheduleQuality(state.matches, state.teams, categories).vacant} postes à couvrir`);
+});

@@ -33,8 +33,14 @@ const CourtView: React.FC<{ courtNumber: number }> = ({ courtNumber }) => {
   useEffect(() => {
     const current = draftRef.current;
     if (!available || current?.matchId === available.id) return;
-    // Un résultat non reçu reste affiché, même si le PC est passé à la suite.
-    if (current && current.phase !== 'sent') return;
+    // Un résultat saisi reste affiché jusqu'à sa réception par le PC.
+    if (current && current.phase !== 'sent') {
+      const confirmed = current.categoryId
+        ? state.finalMatches[current.categoryId]?.find(match => match.id === current.matchId)
+        : state.matches.find(match => match.id === current.matchId);
+      const untouched = current.phase === 'waiting' || current.phase === 'ready';
+      if (!untouched || confirmed?.status !== 'finished') return;
+    }
     const t1 = state.teams.find(t => t.id === available.team1Id);
     const t2 = state.teams.find(t => t.id === available.team2Id);
     const b1 = getStartingBonus(t1), b2 = getStartingBonus(t2);
@@ -43,7 +49,7 @@ const CourtView: React.FC<{ courtNumber: number }> = ({ courtNumber }) => {
       team1Name: t1?.name || 'Équipe 1', team2Name: t2?.name || 'Équipe 2', score1: b1, score2: b2,
       fouls1: 0, fouls2: 0, bonus1: b1, bonus2: b2, phase: 'waiting', running: false,
       remaining: state.timerDuration, session: state.currentSession });
-  }, [available?.id, state.currentSession, state.teams, state.timerDuration, courtNumber, save, draft?.phase]);
+  }, [available?.id, state.currentSession, state.teams, state.matches, state.finalMatches, state.timerDuration, courtNumber, save, draft?.phase]);
 
   const submit = useCallback((automatic = false) => {
     const current = draftRef.current;
