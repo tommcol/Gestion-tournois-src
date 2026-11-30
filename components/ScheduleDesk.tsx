@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
+import { liveScoresChannel } from '../services/liveScoresChannel';
 import { Match, TournamentState } from '../types';
 import { officialName } from '../utils/officialAssignments';
 import SpeakerAnnouncements from './SpeakerAnnouncements';
@@ -10,6 +11,7 @@ export default function ScheduleDesk({ state, next, current, showTV }: {
   current: Match[];
   showTV: () => void;
 }) {
+  const liveScores = useSyncExternalStore(liveScoresChannel.subscribe, liveScoresChannel.getSnapshot);
   const teams = new Map(state.teams.map(team => [team.id, team.name]));
   const pairing = (match: Match) => `${teams.get(match.team1Id) ?? 'Équipe à confirmer'} contre ${teams.get(match.team2Id) ?? 'Équipe à confirmer'}`;
   const upcoming = state.isTournamentStarted ? next : current;
@@ -23,13 +25,35 @@ export default function ScheduleDesk({ state, next, current, showTV }: {
   ];
 
   return (
-    <aside className="w-full min-w-0 xl:w-80 xl:shrink-0 space-y-4 rounded-lg bg-white dark:bg-gray-800 p-4 self-start">
-      <section>
+    <section className="schedule-desk" aria-label="Régie du tournoi">
+      <div className="schedule-courts">
+        <h2 className="font-bold">Contrôle des terrains</h2>
+        <div className="schedule-court-grid">
+          {Array.from({ length: state.numberOfCourts }, (_, index) => {
+            const court = index + 1;
+            const match = current.find(item => item.court === court);
+            const finished = match && completeMatch(match);
+            const live = match && !finished && liveScores.find(score => score.matchId === match.id && score.court === court);
+            return <article key={court} className="schedule-card">
+              <h3 className="font-bold">Terrain {court}</h3>
+              <p>{match ? pairing(match) : 'Terrain disponible'}</p>
+              {match && <p className="schedule-court-score">{finished ? `${match.score1} : ${match.score2}` : live ? `${live.score1} : ${live.score2}` : '— : —'}</p>}
+              {match && <p className={finished || live ? 'schedule-done' : 'schedule-waiting'}>{finished ? 'Score validé' : live ? 'En cours' : state.isTournamentStarted ? 'Score attendu' : 'Match prévu'}</p>}
+            </article>;
+          })}
+        </div>
+      </div>
+      <div className="schedule-desk-details">
+      <SpeakerAnnouncements announcements={announcements.filter((entry): entry is { id: string; text: string } => Boolean(entry))} />
+      <section className="schedule-card">
+        <button type="button" className="font-bold underline" onClick={showTV}>Affichage TV</button>
+      </section>
+      <section className="schedule-card">
         <h2 className="font-bold">Vigilance</h2>
         <p className="text-sm">{missing} score{missing === 1 ? '' : 's'} à valider dans la session affichée.</p>
         {vacant > 0 && <p className="text-sm">{vacant} rencontre{vacant === 1 ? '' : 's'} avec un poste à couvrir.</p>}
       </section>
-      <section>
+      <section className="schedule-card">
         <h2 className="font-bold">{state.isTournamentStarted ? 'Prochaine session' : 'Première session'}</h2>
         {upcoming.length === 0 && <p className="text-sm">Aucune rencontre programmée.</p>}
         <ul className="space-y-2 text-sm">
@@ -39,8 +63,7 @@ export default function ScheduleDesk({ state, next, current, showTV }: {
           </li>)}
         </ul>
       </section>
-      <SpeakerAnnouncements announcements={announcements.filter((entry): entry is { id: string; text: string } => Boolean(entry))} />
-      <button type="button" className="underline" onClick={showTV}>Contrôle TV</button>
-    </aside>
+      </div>
+    </section>
   );
 }

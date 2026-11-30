@@ -2,7 +2,7 @@ import type { AppearanceConfig, ScreenAppearance } from '../types';
 
 export const ELECTRIC_BLUE = '#1464ff';
 export const DEFAULT_APPEARANCE: AppearanceConfig = {
-  organizer: { accent: ELECTRIC_BLUE, mode: 'light' },
+  organizer: { accent: ELECTRIC_BLUE, mode: 'system' },
   tv: { accent: ELECTRIC_BLUE, mode: 'dark' },
 };
 export const COLOR_PRESETS = [
@@ -17,7 +17,7 @@ const validHex = (value: unknown): value is string => typeof value === 'string' 
 export function resolveAppearance(value?: Partial<AppearanceConfig> | null): AppearanceConfig {
   const screen = (raw: Partial<ScreenAppearance> | undefined, fallback: ScreenAppearance): ScreenAppearance => ({
     accent: validHex(raw?.accent) ? raw.accent.toLowerCase() : fallback.accent,
-    mode: raw?.mode === 'light' || raw?.mode === 'dark' ? raw.mode : fallback.mode,
+    mode: raw?.mode === 'light' || raw?.mode === 'dark' || (raw?.mode === 'system' && fallback.mode === 'system') ? raw.mode : fallback.mode,
   });
   return { organizer: screen(value?.organizer, DEFAULT_APPEARANCE.organizer), tv: screen(value?.tv, DEFAULT_APPEARANCE.tv) };
 }
@@ -39,8 +39,11 @@ export function readableAccent(accent: string, background: string) {
   }
   return target;
 }
-export function themeVariables(screen: ScreenAppearance): Record<string, string> {
-  const dark = screen.mode === 'dark';
+export function effectiveColorMode(screen: ScreenAppearance, prefersDark: boolean) {
+  return screen.mode === 'system' ? (prefersDark ? 'dark' : 'light') : screen.mode;
+}
+export function themeVariables(screen: ScreenAppearance, prefersDark = false): Record<string, string> {
+  const dark = effectiveColorMode(screen, prefersDark) === 'dark';
   const panel = dark ? '#0d2443' : '#ffffff';
   const darkInk = contrast('#071426', screen.accent) >= 4.5 ? '#071426' : '#000000';
   const accentText = contrast('#ffffff', screen.accent) >= contrast(darkInk, screen.accent) ? '#ffffff' : darkInk;

@@ -186,7 +186,7 @@ const GlobalSchedule: React.FC = () => {
   };
   
   return (
-    <div className="space-y-6">
+    <div className="global-schedule">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold">Calendrier Global des Matchs</h1>
         <div className="flex items-center gap-4">
@@ -254,8 +254,8 @@ const GlobalSchedule: React.FC = () => {
         <div className="sticky top-0 z-20 bg-gray-50 dark:bg-gray-900 pb-4 pt-2 -mx-4 px-4">
           <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-md border-2 border-blue-500/20">
             <h3 className="text-lg font-semibold mb-2">Contrôle des Sessions</h3>
-            <div className="flex items-center gap-4 p-3 bg-gray-100 dark:bg-gray-700 rounded-md">
-              <div className="flex-grow flex items-center gap-6">
+            <div className="flex flex-wrap items-center gap-4 p-3 bg-gray-100 dark:bg-gray-700 rounded-md">
+              <div className="flex-grow flex flex-wrap items-center gap-4">
                 <div>
                   Session en cours: <span className="font-bold text-xl">{currentSessionState}</span> / {maxSession}
                 </div>
@@ -360,8 +360,10 @@ const GlobalSchedule: React.FC = () => {
       )}
 
 
+      <div className="global-schedule-body">
+      {showDesk && <ScheduleDesk state={state} current={currentMatches} next={nextMatches} showTV={() => setShowTVControls(value => !value)} />}
+      <div className="global-schedule-calendar" tabIndex={0} role="region" aria-label="Calendrier des matchs">
       <TVMomentSettings compact />
-      <div className="flex flex-col xl:flex-row gap-4">
       <div className="min-w-0 flex-1 bg-white dark:bg-gray-800 p-4 rounded-lg shadow-md">
         {hasBeenScheduled ? (
             <div className="overflow-x-auto">
@@ -456,10 +458,9 @@ const GlobalSchedule: React.FC = () => {
         )}
       </div>
 
-      {showDesk && <ScheduleDesk state={state} current={currentMatches} next={nextMatches} showTV={() => setShowTVControls(value => !value)} />}
-      </div>
-
       {isPoolStageFinished && <TournamentSummary state={state} />}
+      </div>
+      </div>
 
       {editingMatch && team1 && team2 && (
         <ScoreDialog

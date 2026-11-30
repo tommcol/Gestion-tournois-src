@@ -1,5 +1,6 @@
+import { useSystemDark } from './hooks/useSystemDark';
 import { deviceLink, getOnlineSession } from './services/onlineSession';
-import { resolveAppearance, themeVariables } from './utils/appearance';
+import { effectiveColorMode, resolveAppearance, themeVariables } from './utils/appearance';
 import OrganizerNotifications from './components/OrganizerNotifications';
 
 import React, { useState, useCallback, useEffect } from 'react';
@@ -34,6 +35,7 @@ const App: React.FC = () => {
   const state = useTournamentFields('tournamentName', 'appearance', 'enableCourtView');
   const { tournamentName } = state;
   const appearance = resolveAppearance(state.appearance);
+  const prefersDark = useSystemDark();
   
   // Gestion du mode TV et Court
   const [isTvMode, setIsTvMode] = useState(false);
@@ -153,7 +155,7 @@ const App: React.FC = () => {
   }
 
   return (
-    <div className="app-vestiaire appearance-organizer flex flex-col h-screen bg-gray-100 dark:bg-gray-900 font-sans" data-color-mode={appearance.organizer.mode} style={themeVariables(appearance.organizer) as React.CSSProperties}>
+    <div className="app-vestiaire appearance-organizer flex flex-col h-screen bg-gray-100 dark:bg-gray-900 font-sans" data-color-mode={effectiveColorMode(appearance.organizer, prefersDark)} style={themeVariables(appearance.organizer, prefersDark) as React.CSSProperties}>
       {isPreviewMode && (
         <div className="bg-amber-500/95 text-amber-950 font-bold px-4 py-1.5 text-xs sm:text-sm flex items-center justify-center gap-2 text-center shrink-0 z-30 shadow-md border-b border-amber-600/30">
           <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -202,7 +204,7 @@ const App: React.FC = () => {
          </div>
       </header>
       <div className="flex flex-1 overflow-hidden">
-        <aside className="w-64 bg-gray-800 text-white flex flex-col p-4 hidden md:flex">
+        <aside className="organizer-navigation w-64 bg-gray-800 text-white flex flex-col p-4 hidden md:flex">
           <nav className="flex flex-col space-y-2 flex-grow">
             <NavItem view="config" label="Configuration" />
             <NavItem view="teams" label="Équipes" />
@@ -230,7 +232,7 @@ const App: React.FC = () => {
             Version 2.5.0
           </div>
         </aside>
-        <main className="flex-1 p-4 md:p-8 overflow-y-auto">
+        <main className={`flex-1 min-w-0 p-4 md:p-8 ${activeView === 'schedule' ? 'overflow-y-auto xl:overflow-hidden' : 'overflow-y-auto'}`}>
             {renderView()}
         </main>
       </div>

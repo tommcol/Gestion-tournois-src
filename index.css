@@ -51,7 +51,7 @@
   border-bottom: 1px solid var(--ui-line);
   box-shadow: 0 4px 18px #04132b26;
 }
-.appearance-organizer aside {
+.appearance-organizer aside.organizer-navigation {
   color: var(--ui-nav-text);
   background: linear-gradient(180deg, var(--ui-header), var(--ui-nav)) !important;
   border-right: 1px solid var(--ui-line);
@@ -218,3 +218,42 @@
 .global-session-heading button { margin-bottom: 0; min-height: 44px; letter-spacing: .025em; }
 .global-session-gap > td { height: 14px; padding: 0; background: #e2e8f0; }
 .dark .global-session-gap > td { background: #0f172a; }
+
+
+.global-schedule { display: flex; flex-direction: column; gap: .75rem; }
+.global-schedule-body { display: grid; gap: 1rem; min-width: 0; }
+.global-schedule-calendar { min-width: 0; display: grid; align-content: start; gap: .75rem; }
+.schedule-desk {
+  --ui-panel: #181818;
+  --ui-panel-alt: #222;
+  --ui-text: #f3f4f6;
+  --ui-muted: #c5c7ce;
+  --ui-line: #414141;
+  min-width: 0;
+  background: #141414;
+  color: #f3f4f6;
+  color-scheme: dark;
+  border: 1px solid #414141;
+  border-radius: .85rem;
+  padding: .8rem;
+  display: grid;
+  gap: .8rem;
+}
+.schedule-desk-details { display: grid; align-content: start; gap: .5rem; min-width: 0; }
+.schedule-desk-details > section, .schedule-card { border: 1px solid #414141; border-radius: .6rem; padding: .65rem; }
+.schedule-card { font-size: .85rem; overflow-wrap: anywhere; }
+.schedule-court-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .5rem; margin-top: .5rem; }
+.schedule-court-score { text-align: center; font-weight: 750; font-size: 1.15rem; }
+.schedule-waiting { color: #ffc088; }
+.schedule-done { color: #86efac; }
+.schedule-desk button:focus-visible, .global-schedule-calendar:focus-visible { outline: 2px solid #7bb6ff; outline-offset: 3px; }
+@media (min-width: 1280px) {
+  .global-schedule { height: 100%; min-height: 0; }
+  .global-schedule-body { grid-template-columns: minmax(0, 1fr); flex: 1; min-height: 0; }
+  .global-schedule-body:has(.schedule-desk) { grid-template-columns: minmax(18rem, .85fr) minmax(0, 1.3fr); }
+  .schedule-desk, .global-schedule-calendar { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+  .schedule-desk { align-content: start; }
+}
+@media (min-width: 1700px) {
+  .schedule-desk { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+}

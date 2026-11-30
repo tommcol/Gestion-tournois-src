@@ -122,7 +122,7 @@ export interface CustomSoundConfig {
     oneMinute?: string; // Base64 audio for 1 minute remaining
 }
 
-export interface ScreenAppearance { accent: string; mode: 'light' | 'dark' }
+export interface ScreenAppearance { accent: string; mode: 'light' | 'dark' | 'system' }
 export interface AppearanceConfig { organizer: ScreenAppearance; tv: ScreenAppearance }
 
 export interface TVConfig {
