@@ -57,7 +57,8 @@ test('journée accélérée : 60 équipes, 120 matchs, 2400 scores live, reprise
     }
     assert.deepEqual(replica.standings,calculateAllStandings(replica.pools,replica.matches));
     const restored=new RoomEngine(JSON.parse(JSON.stringify(room.record)));
-    assert.deepEqual(restored.record.state,replica);
+    // JSON omet les propriétés optionnelles undefined, sans perdre les valeurs métier.
+    assert.deepEqual(restored.record.state,JSON.parse(JSON.stringify(replica)));
     assert.ok(room.live.size<=10);
     if(session<15)apply(room.handle(admin,'tournament_action',{id:'next-'+session,action:{type:'NEXT_SESSION'}}));
     peakHeap=Math.max(peakHeap,process.memoryUsage().heapUsed);
