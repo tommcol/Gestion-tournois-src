@@ -358,3 +358,13 @@
   .schedule-desk[data-court-count="9"] .schedule-court-grid,
   .schedule-desk[data-court-count="10"] .schedule-court-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Même langage visuel pour la régie des finales, sans masquer le calendrier. */
+@container src-screen (width >= 1280px) {
+  .finals-desk { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-rows: auto; overflow: visible; }
+  .finals-desk .schedule-desk-details { grid-template-columns: minmax(0, 1fr); }
+  .finals-desk .schedule-court-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .finals-desk[data-court-count="1"] .schedule-court-grid { grid-template-columns: minmax(0, 1fr); }
+  .finals-desk[data-court-count="2"] .schedule-court-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finals-desk[data-court-count="3"] .schedule-court-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

@@ -8,6 +8,7 @@ import { Team, FinalMatch, Standing } from '../types';
 import ManualPairingsEditor from './ManualPairingsEditor';
 import SpeakerAnnouncements from './SpeakerAnnouncements';
 import FinalsEndEstimate from './FinalsEndEstimate';
+import FinalsDesk from './FinalsDesk';
 import { completeMatch, currentFinalMatches } from '../utils/tournamentFlow';
 import ScoreDialog from './ScoreDialog';
 
@@ -575,35 +576,10 @@ const FinalPhaseManager: React.FC = () => {
                 {jourJView && (
                     <div className="space-y-2">
 
-                        {/* Indicateurs terrains prêts - même que GlobalSchedule */}
-                        {enableCourtView && (
-                            <div className="flex items-center gap-2 flex-wrap p-3 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
-                                <span className="text-xs font-bold text-gray-500 uppercase">Terrains :</span>
-                                {Array.from({ length: numberOfCourts }, (_, i) => i + 1).map(court => {
-                                    const isReady = readyCourts.includes(court);
-                                    return (
-                                        <button
-                                            key={court}
-                                            onClick={() => {
-                                                if (isReady) {
-                                                    socket?.emit('court_ready_cancel', { court });
-                                                } else {
-                                                    socket?.emit('court_ready', { court, matchId: null, manual: true });
-                                                }
-                                            }}
-                                            className={`flex items-center gap-1.5 px-2 py-1 rounded-md border text-xs font-black ${
-                                                isReady
-                                                    ? 'bg-green-50 border-green-200 text-green-600'
-                                                    : 'bg-transparent border-gray-200 text-gray-400'
-                                            }`}
-                                        >
-                                            <div className={`w-2.5 h-2.5 rounded-full ${isReady ? 'bg-green-500' : 'bg-gray-300'}`} />
-                                            T{court}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        )}
+                        <FinalsDesk state={state} readyCourts={readyCourts} toggleReady={court => {
+                            if (readyCourts.includes(court)) socket?.emit('court_ready_cancel', { court });
+                            else socket?.emit('court_ready', { court, matchId: null, manual: true });
+                        }} />
 
                         {/* Matchs groupés par tour puis par catégorie */}
                         {(['roundOf32', 'roundOf16', 'quarterFinal', 'semiFinal', 'thirdPlace', 'final'] as FinalMatch['round'][]).map(round => {

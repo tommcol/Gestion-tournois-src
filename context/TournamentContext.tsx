@@ -29,6 +29,9 @@ async function loadLocal(): Promise<TournamentState> {
 }
 const critical = (action: TournamentAction) => ['UPDATE_MATCH_SCORE', 'UPDATE_FINAL_MATCH_SCORE', 'SET_STATE', 'NEXT_SESSION', 'PREVIOUS_SESSION', 'CLEAR_DATA', 'RESET_TOURNAMENT'].includes(action.type);
 const ClockContext = createContext<ClockSnapshot | null>(null);
+type LocalSaveStatus = 'unknown' | 'pending' | 'saved' | 'error';
+const SaveStatusContext = createContext<{ local: LocalSaveStatus; queued: number; queueError: boolean }>({ local: 'unknown', queued: 0, queueError: false });
+export const useSaveStatus = () => useContext(SaveStatusContext);
 const TournamentContext = createContext<{
   dispatch: ActionDispatch;
   emitAudioEvent: (data: any) => void; emitMusicCommand: (data: any) => void;
@@ -37,6 +40,10 @@ const TournamentContext = createContext<{
 
 export const TournamentProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [store] = useState(() => createTournamentStore(initialData));
+  const [localSave, setLocalSave] = useState<LocalSaveStatus>('unknown');
+  const [queued, setQueued] = useState(0);
+  const [queueError, setQueueError] = useState(false);
+  const saveSequence = useRef(0);
   const stateRef = useRef(store.getState());
   const [clock, setClock] = useState<ClockSnapshot | null>(null);
   const clockRef = useRef<ClockSnapshot | null>(null);
@@ -61,11 +68,21 @@ export const TournamentProvider: React.FC<{ children: ReactNode }> = ({ children
   const commit = useCallback((next: TournamentState, immediate = false) => {
     if (next === stateRef.current) return;
     stateRef.current = next; store.setState(next);
-    if (!isRemote) void saveRef.current.save(next, immediate).catch(error => console.error('Copie locale non enregistrée:', error));
+    if (!isRemote) {
+      const sequence = ++saveSequence.current;
+      setLocalSave('pending');
+      void saveRef.current.save(next, immediate).then(() => {
+        if (sequence === saveSequence.current) setLocalSave('saved');
+      }, error => {
+        if (sequence === saveSequence.current) setLocalSave('error');
+        console.error('Copie locale non enregistrée:', error);
+      });
+    }
   }, [isRemote, store]);
   const persistQueue = useCallback(() => {
-    try { localStorage.setItem(QUEUE_KEY, JSON.stringify(queue.current)); }
-    catch (error) { console.error('Commandes en attente non copiées:', error); }
+    setQueued(queue.current.length);
+    try { localStorage.setItem(QUEUE_KEY, JSON.stringify(queue.current)); setQueueError(false); }
+    catch (error) { setQueueError(true); console.error('Commandes en attente non copiées:', error); }
   }, []);
   const dispatch = useCallback<ActionDispatch>((action, onComplete) => {
     if (isRemote) {
@@ -94,6 +111,7 @@ export const TournamentProvider: React.FC<{ children: ReactNode }> = ({ children
       return;
     }
     try { hadServer.current = !!getOnlineSession() || localStorage.getItem(SERVER_KEY) === 'true'; queue.current = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch {}
+    setQueued(queue.current.length);
     const fallback = async () => {
       if (loaded || disposed) return;
       const saved = await loadLocal(); if (loaded || disposed) return;
@@ -189,8 +207,9 @@ export const TournamentProvider: React.FC<{ children: ReactNode }> = ({ children
   }, []);
   const emitMusicCommand = useCallback((data: any) => { socketRef.current?.emit('music_command', data); }, []);
   const value = useMemo(() => ({ dispatch, emitAudioEvent, emitMusicCommand, isLoaded, isPreviewMode, socket }), [dispatch, emitAudioEvent, emitMusicCommand, isLoaded, isPreviewMode, socket]);
+  const saveStatus = useMemo(() => ({ local: localSave, queued, queueError }), [localSave, queued, queueError]);
   if (!isLoaded) return <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900"><div className="text-center"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4" /><p className="text-gray-600 dark:text-gray-400">{connectionIssue || 'Chargement des données...'}</p>{connectionIssue && <a href={window.location.origin} className="block mt-4 text-blue-600">Revenir à la configuration</a>}</div></div>;
-  return <TournamentContext.Provider value={value}><TournamentStateScope store={store}><ClockContext.Provider value={clock}>{children}</ClockContext.Provider></TournamentStateScope></TournamentContext.Provider>;
+  return <TournamentContext.Provider value={value}><TournamentStateScope store={store}><ClockContext.Provider value={clock}><SaveStatusContext.Provider value={saveStatus}>{children}</SaveStatusContext.Provider></ClockContext.Provider></TournamentStateScope></TournamentContext.Provider>;
 };
 export const useOfficialClock = () => useContext(ClockContext);
 export const useTournamentControls = () => {

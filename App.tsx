@@ -3,6 +3,7 @@ import { useSystemDark } from './hooks/useSystemDark';
 import { deviceLink, getOnlineSession } from './services/onlineSession';
 import { effectiveColorMode, resolveAppearance, themeVariables } from './utils/appearance';
 import OrganizerNotifications from './components/OrganizerNotifications';
+import SaveStatusIndicator from './components/SaveStatusIndicator';
 
 import React, { useState, useCallback, useEffect } from 'react';
 import TournamentConfig from './components/TournamentConfig';
@@ -202,6 +203,7 @@ const App: React.FC = () => {
          
          {/* Right Section: Music & Timer - Fixed width / No overflow hidden here */}
          <div className="flex items-center gap-3 px-2 flex-shrink-0">
+             <SaveStatusIndicator />
              <div className="h-6 w-px bg-gray-700 mx-1"></div>
              <MusicPlayer />
              <GlobalTimer />
