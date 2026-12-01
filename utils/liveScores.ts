@@ -10,6 +10,11 @@ export function readLiveScore(data: any): LiveScore | null {
     categoryId: typeof data.categoryId === 'string' ? data.categoryId : undefined,
     team1Name: data.team1Name.slice(0, 200), team2Name: data.team2Name.slice(0, 200), score1: data.score1, score2: data.score2 };
 }
+export function sameLiveScore(previous: LiveScore | undefined, score: LiveScore): boolean {
+  return !!previous && previous.court === score.court && previous.matchId === score.matchId &&
+    previous.categoryId === score.categoryId && previous.team1Name === score.team1Name &&
+    previous.team2Name === score.team2Name && previous.score1 === score.score1 && previous.score2 === score.score2;
+}
 export function createLiveScoreStore() {
   let scores: LiveScore[] = [];
   const listeners = new Set<() => void>();
@@ -21,7 +26,7 @@ export function createLiveScoreStore() {
       const score = readLiveScore(data); if (!score) return;
       const index = scores.findIndex(previous => previous.court === score.court);
       const previous = scores[index];
-      if (previous && Object.keys(score).every(key => Object.is(previous[key as keyof LiveScore], score[key as keyof LiveScore]))) return;
+      if (sameLiveScore(previous, score)) return;
       scores = index < 0 ? [...scores, score] : scores.map((previous, n) => n === index ? score : previous);
       notify();
     },

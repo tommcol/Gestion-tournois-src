@@ -1,6 +1,7 @@
 import { beginFinalOvertime, finalMatchStartIssue } from './utils/finalMatchSafety';
 import { FinalBracketError } from './utils/finalPhaseLogic';
-import { readLiveScore } from './utils/liveScores';
+import { readLiveScore, sameLiveScore } from './utils/liveScores';
+import { createServerSaveTracker } from './utils/serverSaveStatus';
 import { tournamentReducer } from './context/tournamentReducer';
 import { diffState } from './utils/statePatch';
 import { createCoalescedSave } from './utils/coalescedSave';
@@ -36,14 +37,20 @@ async function startServer() {
     app.use(cors());
     app.use(express.json({ limit: '50mb' }));
 
+    const saveTracker = createServerSaveTracker(status => io.to('organizers').emit('server_save_status', status));
     let persistenceQueue: Promise<void> = Promise.resolve();
     const persistTournamentState = (state: any) => {
         const serializedState = JSON.stringify(state);
         const writeTask = persistenceQueue.then(async () => {
             await fs.promises.mkdir(DATA_DIR, { recursive: true });
             const temporaryFile = `${DATA_FILE}.${process.pid}.${Date.now()}.tmp`;
-            await fs.promises.writeFile(temporaryFile, serializedState);
-            await fs.promises.rename(temporaryFile, DATA_FILE);
+            try {
+                await fs.promises.writeFile(temporaryFile, serializedState);
+                await fs.promises.rename(temporaryFile, DATA_FILE);
+            } catch (error) {
+                await fs.promises.rm(temporaryFile, { force: true }).catch(() => {});
+                throw error;
+            }
         });
         persistenceQueue = writeTask.catch((err) => {
             console.error('Erreur sauvegarde:', err);
@@ -111,7 +118,12 @@ async function startServer() {
     let recentActions: string[] = [];
     const activeActions = new Map<string, Promise<void>>();
     const stateSaver = createCoalescedSave<any>(persistTournamentState, 200);
-    const saveState = (immediate = false) => stateSaver.save({ ...tournamentState, __sync: { revision, recentActions: [...recentActions] } }, immediate);
+    const saveState = (immediate = false) => {
+        const finish = saveTracker.beginState();
+        return stateSaver.save({ ...tournamentState, __sync: { revision, recentActions: [...recentActions] } }, immediate).then(
+            () => finish(true), error => { finish(false); throw error; }
+        );
+    };
     const broadcastState = (previous: any) => {
         const patches = diffState(previous, tournamentState);
         if (!patches.length) return;
@@ -134,14 +146,17 @@ async function startServer() {
     }
 
     const saveSnapshot = async (state: any, sessionNum: number) => {
-        await fs.promises.mkdir(BACKUPS_DIR, { recursive: true });
+        const finish = saveTracker.beginArchive(sessionNum);
         const target = path.join(BACKUPS_DIR, `tournament_data_session_${sessionNum}_${Date.now()}_${randomUUID()}.json`);
         const temporary = target + '.tmp';
         try {
+            await fs.promises.mkdir(BACKUPS_DIR, { recursive: true });
             await fs.promises.writeFile(temporary, JSON.stringify(state));
             await fs.promises.rename(temporary, target);
+            finish(true);
         } catch (error) {
             await fs.promises.rm(temporary, { force: true }).catch(() => {});
+            finish(false);
             throw error;
         }
     };
@@ -190,6 +205,10 @@ async function startServer() {
         if (musicSnapshot) socket.emit('music_sync', musicSnapshot);
         const role = socket.handshake.auth?.role || 'admin';
         socket.join(socket.handshake.auth?.protocol === 2 ? 'incremental' : 'legacy');
+        if (role === 'admin') {
+            socket.join('organizers');
+            socket.emit('server_save_status', saveTracker.snapshot());
+        }
 
         const localOrganizer = role === 'admin' && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(socket.handshake.address);
         const archiveName = /^tournament_data_session_(\d+)_(\d+)(?:_[a-f0-9-]+)?\.json$/;
@@ -438,6 +457,7 @@ async function startServer() {
             const score = readLiveScore(data);
             if (!score || !tournamentState || score.court > tournamentState.numberOfCourts) return;
             // Strictement séparé : aucun reducer officiel, classement ou enregistrement ici.
+            if (sameLiveScore(liveScoresState[score.court], score)) return;
             liveScoresState[score.court] = score;
             io.emit('live_score_update', score);
         });

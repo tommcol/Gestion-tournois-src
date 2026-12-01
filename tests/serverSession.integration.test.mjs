@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, rename, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { io } from 'socket.io-client';
@@ -57,8 +57,10 @@ test('le serveur production démarre et archive la session quittée', async () =
     }
     const mediaList = await (await fetch(`http://127.0.0.1:${port}/api/media`)).json(); assert.equal(mediaList.length, 2); assert.ok(mediaList.some(file => file.name === 'Essai.mp3'));
 
-    socket = io(`http://127.0.0.1:${port}`, { transports: ['websocket'], timeout: 3000 });
-    await once(socket, 'connect');
+    socket = io(`http://127.0.0.1:${port}`, { transports: ['websocket'], timeout: 3000, autoConnect: false });
+    const statuses = [];
+    socket.on('server_save_status', status => statuses.push(status));
+    const connected = once(socket, 'connect'); socket.connect(); await connected;
     socket.emit('update_state', { currentSession: 1, matches: [], finalMatches: {}, marker: 'session-one' });
     await waitFor(async () => {
       try {
@@ -129,6 +131,19 @@ test('le serveur production démarre et archive la session quittée', async () =
     const afterRejected = JSON.parse(await readFile(path.join(dataDir, 'tournament_data.json'), 'utf8'));
     assert.equal(afterRejected.finalMatches['cat-a'], undefined);
     assert.equal(afterRejected.marker, 'session-one');
+    await waitFor(() => statuses.at(-1)?.state === 'saved' && statuses.at(-1)?.archivePending === 0);
+    assert.ok(statuses.some(s => s.state === 'pending'));
+    assert.ok(statuses.some(s => s.lastArchiveSession === 8 && s.archive === 'saved'));
+
+    // Une panne du dossier archives ne doit pas être présentée comme une réussite.
+    await rename(path.join(dataDir, 'backups'), path.join(dataDir, 'backups-kept'));
+    await writeFile(path.join(dataDir, 'backups'), 'not a directory');
+    const blocked = await socket.timeout(3000).emitWithAck('tournament_action', {
+      id: 'archive-failure-test', action: { type: 'SET_STATE', payload: {...active, marker:'must-not-replace'} }
+    });
+    assert.equal(blocked.status, 'rejected');
+    await waitFor(() => statuses.at(-1)?.archiveFailures === 1 && statuses.at(-1)?.archive === 'error');
+    assert.equal(JSON.parse(await readFile(path.join(dataDir, 'tournament_data.json'), 'utf8')).marker, 'session-one');
   } finally {
     if (socket) socket.close();
     if (server.exitCode === null) {

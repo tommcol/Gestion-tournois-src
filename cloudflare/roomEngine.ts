@@ -4,7 +4,7 @@ import { TournamentState } from '../types';
 import { tournamentReducer } from '../context/tournamentReducer';
 import { diffState } from '../utils/statePatch';
 import { receiveCourtScore } from '../utils/courtResults';
-import { readLiveScore } from '../utils/liveScores';
+import { readLiveScore, sameLiveScore } from '../utils/liveScores';
 import { ClockSnapshot } from '../utils/tournamentFlow';
 import { getPreviousSessionSnapshot } from '../utils/sessionSnapshot';
 
@@ -84,6 +84,7 @@ export class RoomEngine {
       messages.push(message('court_ready_update', { readyCourts: r.ready }));
     } else if (event === 'live_score') {
       const score = readLiveScore(data); if (!score || !canCourt(score.court) || !activeMatch()) return reject();
+      if (sameLiveScore(this.live.get(score.court), score)) return { reply: { status: 'received' }, messages: [], persist: false };
       this.live.set(score.court, score); return { reply: { status: 'received' }, messages: [message('live_score_update', score)], persist: false };
     } else if (event === 'court_overtime') {
       if (!canCourt(data?.court) || !data.categoryId || !activeMatch()) return reject();
