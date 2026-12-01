@@ -60,3 +60,19 @@ Les [tests Windows](https://github.com/tommcol/Gestion-tournois-src/actions/runs
 - [Portable Windows testé en CI](https://github.com/tommcol/Gestion-tournois-src/actions/runs/46694127567/artifacts/15513121763).
 - [Captures régie Chromium](https://github.com/tommcol/Gestion-tournois-src/actions/runs/46694128016/artifacts/15512996769).
 - Nouveau contre-test indépendant : `tests/organizerCountertest.test.mjs`, 28 contrôles en chaîne via Socket.IO historique, inspirés du rapport externe. Le script original de l'autre IA n'est pas disponible ; ne pas assimiler ce test à une reproduction exacte. Sa validation CI est distincte du résultat 97/97 ci-dessus.
+
+## Validation de référence — révision 774eaad
+
+Le 1er décembre 2026, la [CI Windows](https://github.com/tommcol/Gestion-tournois-src/actions/runs/46696098516) et la [CI graphique](https://github.com/tommcol/Gestion-tournois-src/actions/runs/46696098626) ont réussi sur la même révision. La suite comprend 98 tests réussis et aucun échec. Le contre-test organisateur indépendant a exécuté ses 28 contrôles avec succès ; il constitue un seul test dans les 98. Les deux rapports convergent sur les fonctionnalités communes, mais les scripts et révisions diffèrent. Le tableau incomplet à quatre qualifiés pour huit places est désormais refusé. Le test accéléré de charge confirme 120 résultats, 2 400 scores live et 2 400 doublons filtrés : 595 ms de traitement moteur et un pic de tas JS échantillonné de 54 Mio. Les valeurs ne sont pas un benchmark du PC physique.
+
+- [EXE portable de référence](https://github.com/tommcol/Gestion-tournois-src/actions/runs/46696098516/artifacts/15514396825) (archive ZIP, accès GitHub éventuellement requis).
+- [Captures de référence](https://github.com/tommcol/Gestion-tournois-src/actions/runs/46696098626/artifacts/15514077547) : 1, 4 et 10 terrains en poules et régie des finales, deux résolutions. Les contrôles automatisés ne remplacent pas une appréciation visuelle humaine.
+
+### Recette physique avant utilisation réelle
+
+- Extraire le portable sur le PC hôte ; sauvegarder les données existantes et utiliser un tournoi fictif pour les essais.
+- Contrôler le démarrage, l'ouverture du calendrier, les textes longs, la vigilance et la lisibilité sur les deux écrans habituels de 15 et 25 pouces.
+- Connecter les tablettes et la TV sur le réseau local. Vérifier les pastilles, les scores live, la saisie manuelle, le chrono commun, les conflits et la reconnexion en cours de match.
+- Tester un passage de session, les phases finales, la prolongation et la fermeture/réouverture. Vérifier les archives, puis restaurer une archive sur les seules données fictives.
+- Mesurer la mémoire totale du PC, le temps de démarrage réel et la stabilité pendant une journée représentative. Les tests accélérés ne valident pas ces points.
+- Ne pas fusionner automatiquement dans main ; conserver la référence historique jusqu'à validation de la recette. Les éventuels points fonctionnels secondaires encore ouverts dans ce document ne sont pas réputés réalisés par cette validation.
