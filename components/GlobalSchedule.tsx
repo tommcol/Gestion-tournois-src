@@ -4,36 +4,59 @@ import ScheduleMatchRow, { QuickScore } from './ScheduleMatchRow';
 
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useOfficialClock, useTournament } from '../context/TournamentContext';
-import { remainingSeconds, sessionCanCollapse } from '../utils/tournamentFlow';
+import { completeMatch, remainingSeconds, sessionCanCollapse } from '../utils/tournamentFlow';
 import TVMomentSettings from './TVMomentSettings';
 import TournamentSummary from './TournamentSummary';
 import ScheduleDesk from './ScheduleDesk';
 import ScoreDialog from './ScoreDialog';
-import { Match, FinalMatch, Category, Player, Team } from '../types';
+import { Match, FinalMatch, Category, Player, Team, TournamentState } from '../types';
 import { getAdminTeamName } from '../utils/helpers';
 import { downloadTournamentBackup } from '../utils/tournamentBackup';
 
 const EMPTY_QUICK_SCORE: QuickScore = { s1: 0, s2: 0 };
 
+// Le compteur n'invalide plus les lignes du calendrier chaque seconde.
+function PoolEndEstimate({ state, maxSession }: { state: TournamentState; maxSession: number }) {
+  const clock = useOfficialClock();
+  const { currentSession: currentSessionState, isTournamentStarted, isPoolStageFinished } = state;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+      if (!isTournamentStarted || isPoolStageFinished) return;
+      const timer = window.setInterval(() => setNow(Date.now()), 1000);
+      return () => window.clearInterval(timer);
+  }, [isTournamentStarted, isPoolStageFinished]);
+  const relevantClock = clock?.session === currentSessionState && !clock.finals ? clock : null;
+  const activeRemaining = relevantClock?.endsAt
+      ? remainingSeconds(relevantClock.endsAt, now) + (relevantClock.type === 'prestart_begin' ? state.timerDuration : 0)
+      : relevantClock?.type === 'timer_end' ? 0 : relevantClock?.payload?.timeLeft ?? state.timerDuration;
+  const laterSessions = Math.max(0, maxSession - currentSessionState);
+  const nextPause = relevantClock?.breakEndsAt ? remainingSeconds(relevantClock.breakEndsAt, now) : state.breakDuration;
+  const remaining = activeRemaining + laterSessions * state.timerDuration
+      + Math.max(0, laterSessions - 1) * state.breakDuration + (laterSessions > 0 ? nextPause : 0);
+  const estimate = isTournamentStarted && !isPoolStageFinished && maxSession > 0 ? now + remaining * 1000 : null;
+  const formatTime = (time: number) => new Date(time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const drift = estimate && state.plannedPoolEndAt ? Math.round((estimate - state.plannedPoolEndAt) / 60000) : null;
+
+  return <>{estimate && (
+                  <div className="flex items-center gap-2 px-3 py-1 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+                    <span className="text-purple-600 dark:text-purple-400 text-sm">Fin des poules estimée :</span>
+                    <span className="font-black text-purple-700 dark:text-purple-300 text-lg">{formatTime(estimate)}</span>
+                    {state.plannedPoolEndAt && drift !== null && <span className="text-xs">
+                      Prévue à {formatTime(state.plannedPoolEndAt)} · {drift === 0 ? 'Dans les temps' : `${Math.abs(drift)} min ${drift > 0 ? 'de retard' : 'd’avance'}`}
+                    </span>}
+                  </div>
+                )}</>;
+}
+
 const GlobalSchedule: React.FC = () => {
   const { state, dispatch, socket } = useTournament();
   const { categories, teams, matches, pools, currentSession: currentSessionState, isPoolStageFinished, isTournamentStarted } = state;
-  const clock = useOfficialClock();
   const [showDesk, setShowDesk] = useState(true);
   const [expandedSessions, setExpandedSessions] = useState<Record<string, boolean>>({});
   const [editingMatch, setEditingMatch] = useState<Match | null>(null);
   const [readyCourts, setReadyCourts] = useState<number[]>([]);
   const [showTVControls, setShowTVControls] = useState(false);
   const [showAllReadyPopup, setShowAllReadyPopup] = useState(false);
-
-  useEffect(() => {
-      if (readyCourts.length > 0 && readyCourts.length >= state.numberOfCourts) {
-          setShowAllReadyPopup(true);
-          // Disparaît automatiquement après 8 secondes
-          const timeout = setTimeout(() => setShowAllReadyPopup(false), 8000);
-          return () => clearTimeout(timeout);
-      }
-  }, [readyCourts.length, state.numberOfCourts]);
 
   useEffect(() => {
       if (!socket) return;
@@ -158,26 +181,17 @@ const GlobalSchedule: React.FC = () => {
       return Math.max(0, ...matches.map(m => m.sessionNumber || 0));
   }, [matches]);
 
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-      if (!isTournamentStarted) return;
-      const timer = window.setInterval(() => setNow(Date.now()), 1000);
-      return () => window.clearInterval(timer);
-  }, [isTournamentStarted]);
-  const relevantClock = clock?.session === currentSessionState && !clock.finals ? clock : null;
-  const activeRemaining = relevantClock?.endsAt
-      ? remainingSeconds(relevantClock.endsAt, now) + (relevantClock.type === 'prestart_begin' ? state.timerDuration : 0)
-      : relevantClock?.type === 'timer_end' ? 0 : relevantClock?.payload?.timeLeft ?? state.timerDuration;
-  const laterSessions = Math.max(0, maxSession - currentSessionState);
-  const nextPause = relevantClock?.breakEndsAt ? remainingSeconds(relevantClock.breakEndsAt, now) : state.breakDuration;
-  const remaining = activeRemaining + laterSessions * state.timerDuration
-      + Math.max(0, laterSessions - 1) * state.breakDuration + (laterSessions > 0 ? nextPause : 0);
-  const estimate = isTournamentStarted && !isPoolStageFinished && maxSession > 0 ? now + remaining * 1000 : null;
-  const formatTime = (time: number) => new Date(time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  const drift = estimate && state.plannedPoolEndAt ? Math.round((estimate - state.plannedPoolEndAt) / 60000) : null;
   const currentMatches = matchesBySession.find(([id]) => id === String(currentSessionState))?.[1] ?? [];
   const previousMatches = matchesBySession.find(([id]) => id === String(currentSessionState - 1))?.[1] ?? [];
   const nextMatches = matchesBySession.find(([id]) => id === String(currentSessionState + 1))?.[1] ?? [];
+  const allScheduledCourtsReady = currentMatches.some(match => !completeMatch(match)) &&
+      currentMatches.filter(match => !completeMatch(match)).every(match => match.court !== null && readyCourts.includes(match.court));
+  useEffect(() => {
+      if (!allScheduledCourtsReady) { setShowAllReadyPopup(false); return; }
+      setShowAllReadyPopup(true);
+      const timeout = setTimeout(() => setShowAllReadyPopup(false), 8000);
+      return () => clearTimeout(timeout);
+  }, [allScheduledCourtsReady, currentSessionState]);
 
   const handleFinishPoolStage = () => {
       if (window.confirm("Voulez-vous clôturer la phase de poules ? Le chronomètre sera mis à jour pour les finales, mais l'affichage TV restera sur les classements de poules.")) {
@@ -194,12 +208,12 @@ const GlobalSchedule: React.FC = () => {
     if (scale > 0) calendar.scrollTop += (row.getBoundingClientRect().top - viewport.top) / scale;
   };
 
-  const toggleCourtReady = (court: number) => {
+  const toggleCourtReady = useCallback((court: number) => {
     const isReady = readyCourts.includes(court);
     setReadyCourts(previous => isReady ? previous.filter(id => id !== court) : [...previous, court]);
     if (isReady) socket?.emit('court_ready_cancel', { court });
     else socket?.emit('court_ready', { court, matchId: null, manual: true });
-  };
+  }, [readyCourts, socket]);
 
   return (
     <div className="global-schedule">
@@ -267,18 +281,10 @@ const GlobalSchedule: React.FC = () => {
       )}
 
        {hasBeenScheduled && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-500/20 bg-white px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-500/20 bg-white dark:bg-gray-800 px-3 py-2">
               <div className="flex flex-wrap items-center gap-3">
                 {!showDesk && <span className="font-bold">Session {currentSessionState} / {maxSession}</span>}
-                {estimate && (
-                  <div className="flex items-center gap-2 px-3 py-1 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                    <span className="text-purple-600 dark:text-purple-400 text-sm">Fin des poules estimée :</span>
-                    <span className="font-black text-purple-700 dark:text-purple-300 text-lg">{formatTime(estimate)}</span>
-                    {state.plannedPoolEndAt && drift !== null && <span className="text-xs">
-                      Prévue à {formatTime(state.plannedPoolEndAt)} · {drift === 0 ? 'Dans les temps' : `${Math.abs(drift)} min ${drift > 0 ? 'de retard' : 'd’avance'}`}
-                    </span>}
-                  </div>
-                )}
+                <PoolEndEstimate state={state} maxSession={maxSession} />
               </div>
               <div className="flex gap-2">
                   {!isTournamentStarted && maxSession > 0 && (

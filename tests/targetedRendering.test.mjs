@@ -9,6 +9,8 @@ import { PoolStandingCard } from '../components/StandingsDisplay.tsx';
 import TVStandings from '../components/TVStandings.tsx';
 import LiveScoreTicker from '../components/LiveScoreTicker.tsx';
 import ScheduleMatchRow from '../components/ScheduleMatchRow.tsx';
+import ScheduleDesk from '../components/ScheduleDesk.tsx';
+import { liveScoresChannel } from '../services/liveScoresChannel.ts';
 import { createLiveScoreStore } from '../utils/liveScores.ts';
 import { tournamentReducer } from '../context/tournamentReducer.ts';
 import { initialData } from '../data/initialData.ts';
@@ -99,4 +101,22 @@ test('changer d’onglet ne débranche pas les autres écouteurs du réseau', ()
   socket.emit('courts_reset'); assert.deepEqual(ready, []); assert.equal(liveResets, 1);
   cleanup(); socket.emit('courts_reset'); assert.equal(liveResets, 2);
   assert.equal(socket.listenerCount('court_ready_update'), 0); assert.equal(socket.listenerCount('courts_reset'), 1);
+});
+
+test('régie : un score live ne redessine pas les autres terrains ni les résultats officiels', () => {
+  const state = {...fixture(), numberOfCourts: 10, enableCourtView: true, isTournamentStarted: true};
+  let view;
+  liveScoresChannel.clear();
+  try {
+    act(() => { view = TestRenderer.create(h(ScheduleDesk, {state, current:state.matches, previous:[], next:[], readyCourts:[1], toggleCourtReady:()=>{}, maxSession:1, showSession:()=>{}})); });
+    const cards = () => view.root.findAllByType('article');
+    assert.equal(cards().length,10);
+    const untouched = cards()[1].props;
+    act(() => { liveScoresChannel.receive({court:1, matchId:'m0', team1Name:'A', team2Name:'B', score1:15, score2:9}); });
+    assert.equal(cards()[1].props,untouched);
+    assert.match(JSON.stringify(cards()[0].findAllByType('p').map(p=>p.children)),/15 : 9/);
+    assert.equal(state.matches[0].score1,null);
+    act(() => { liveScoresChannel.receive({court:1, matchId:'ancien-match', team1Name:'A', team2Name:'B', score1:21, score2:20}); });
+    assert.doesNotMatch(JSON.stringify(cards()[0].findAllByType('p').map(p=>p.children)),/21 : 20/);
+  } finally { if(view) act(()=>view.unmount()); liveScoresChannel.clear(); }
 });

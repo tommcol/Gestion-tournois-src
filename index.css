@@ -339,3 +339,22 @@
 .schedule-team-names { display: grid; gap: .1rem; margin-block: .2rem; line-height: 1.15; }
 .schedule-team-names span { overflow-wrap: anywhere; }
 .schedule-session-link { display: block; text-align: left; text-decoration: underline; margin-top: .3rem; }
+
+/* Régie compacte : le nombre de terrains change la densité, pas la taille du canevas. */
+@container src-screen (width >= 1280px) {
+  .schedule-desk { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; gap: .55rem; padding: .6rem; }
+  .schedule-desk-details { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
+  .schedule-upcoming { grid-column: 1 / -1; }
+  .schedule-court-grid { gap: .35rem; margin-top: .35rem; }
+  .schedule-court-grid .schedule-card { padding: .35rem .5rem; font-size: .75rem; min-width: 0; }
+  .schedule-team-names span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .schedule-court-score { font-size: 1rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .schedule-desk-details > section { padding: .45rem .55rem; }
+  .schedule-next-matches, .schedule-missing-matches { grid-template-columns: repeat(2, minmax(0, 1fr)); display: grid; gap: .2rem .55rem; }
+  .schedule-next-matches li span, .schedule-missing-matches li { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+  .schedule-missing-matches li { font-size: .72rem; color: #ffc088; }
+  .schedule-desk[data-court-count="7"] .schedule-court-grid,
+  .schedule-desk[data-court-count="8"] .schedule-court-grid,
+  .schedule-desk[data-court-count="9"] .schedule-court-grid,
+  .schedule-desk[data-court-count="10"] .schedule-court-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
