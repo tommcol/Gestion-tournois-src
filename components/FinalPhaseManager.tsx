@@ -224,14 +224,9 @@ const FinalPhaseManager: React.FC = () => {
     }
 
     const handleGenerate = () => {
-        if (qualifiedTeams.length < 2) {
-            alert(`Pas assez d'équipes qualifiées pour générer un tableau.`);
+        if (qualifiedTeams.length !== finalPhaseConfig.totalTeams) {
+            alert(`Impossible : ${qualifiedTeams.length} équipes qualifiées pour ${finalPhaseConfig.totalTeams} places. Choisissez une taille de tableau adaptée.`);
             return;
-        }
-        if (qualifiedTeams.length < finalPhaseConfig.totalTeams) {
-            if (!window.confirm(`Attention : Seules ${qualifiedTeams.length} équipes sur ${finalPhaseConfig.totalTeams} requises sont qualifiées. Voulez-vous continuer avec un tableau incomplet ?`)) {
-                return;
-            }
         }
 
         // NOUVEAU : vérifier si des scores existent déjà
@@ -963,7 +958,10 @@ const FinalPhaseManager: React.FC = () => {
                 )}
 
                 <div className="flex justify-end gap-2 pt-4 border-t border-gray-200 dark:border-gray-700">
-                    <button onClick={handleGenerate} className="bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700">Générer</button>
+                    {qualifiedTeams.length !== finalPhaseConfig.totalTeams && (
+                        <p role="status" className="text-sm text-red-600 dark:text-red-400 self-center">Tableau impossible : {qualifiedTeams.length}/{finalPhaseConfig.totalTeams} équipes qualifiées. Choisissez une taille adaptée.</p>
+                    )}
+                    <button disabled={qualifiedTeams.length !== finalPhaseConfig.totalTeams} onClick={handleGenerate} className="bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed">Générer</button>
                     <button onClick={handleDelete} className="bg-red-600 text-white py-2 px-4 rounded-md hover:bg-red-700">Supprimer la Phase Finale</button>
                 </div>
             </div>

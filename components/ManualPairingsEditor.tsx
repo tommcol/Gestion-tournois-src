@@ -1,6 +1,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { useTournament } from '../context/TournamentContext';
+import { finalOpeningIssue } from '../utils/finalPhaseLogic';
 import { Team, FinalMatch, Pool, Match, Standing } from '../types';
 
 interface PoolRankingsProps {
@@ -77,9 +78,9 @@ const ManualPairingsEditor: React.FC<ManualPairingsEditorProps> = ({ categoryId,
         }));
     };
 
+    const pairingIssue = finalOpeningIssue(pairings, pairings.length * 2);
     const handleSaveChanges = () => {
-        if (!pairings.some(m => m.team1Id && m.team2Id)) { window.alert('Ajoute au moins un match avec deux équipes avant de sauvegarder.'); return; }
-        if (pairings.some(m => !m.team1Id || !m.team2Id) && !window.confirm('Certains matchs sont incomplets. Enregistrer quand même ?')) return;
+        if (pairingIssue) { window.alert(pairingIssue); return; }
         dispatch({ type: 'UPDATE_MANUAL_PAIRINGS', payload: { categoryId, matches: pairings } });
         onSave();
     };
@@ -115,7 +116,8 @@ const ManualPairingsEditor: React.FC<ManualPairingsEditorProps> = ({ categoryId,
                 </div>
             </div>
             <div className="mt-6 flex justify-end">
-                <button disabled={pairings.length === 0} onClick={handleSaveChanges} className="bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700">Sauvegarder les Appariements</button>
+                {pairingIssue && <p role="status" className="text-sm text-red-600 dark:text-red-400 mr-3 self-center">{pairingIssue}</p>}
+                <button disabled={!!pairingIssue} onClick={handleSaveChanges} className="bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed">Sauvegarder les Appariements</button>
             </div>
         </div>
     );

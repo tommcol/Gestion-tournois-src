@@ -1,4 +1,5 @@
 import { beginFinalOvertime, finalMatchStartIssue } from './utils/finalMatchSafety';
+import { FinalBracketError } from './utils/finalPhaseLogic';
 import { readLiveScore } from './utils/liveScores';
 import { tournamentReducer } from './context/tournamentReducer';
 import { diffState } from './utils/statePatch';
@@ -303,7 +304,7 @@ async function startServer() {
                 try { await durable; acknowledge({ status: 'received' }); }
                 catch { acknowledge({ status: 'retry' }); }
                 finally { activeActions.delete(id); }
-            } catch (error) { acknowledge({ status: 'rejected', error: 'Modification impossible. Vérifiez les données saisies.' }); }
+            } catch (error) { acknowledge({ status: 'rejected', error: error instanceof FinalBracketError ? error.message : 'Modification impossible. Vérifiez les données saisies.' }); }
         });
 
         // Ancien protocole conservé pour les appareils déjà ouverts.

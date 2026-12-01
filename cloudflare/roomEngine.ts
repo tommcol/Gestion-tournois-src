@@ -1,4 +1,5 @@
 import { beginFinalOvertime, finalMatchStartIssue } from '../utils/finalMatchSafety';
+import { FinalBracketError } from '../utils/finalPhaseLogic';
 import { TournamentState } from '../types';
 import { tournamentReducer } from '../context/tournamentReducer';
 import { diffState } from '../utils/statePatch';
@@ -53,7 +54,11 @@ export class RoomEngine {
         const issue = target ? finalMatchStartIssue(r.state, target) : 'Match introuvable.';
         if (issue) return { reply: { status: 'rejected', error: issue }, messages: [], persist: false };
       }
-      const next = tournamentReducer(r.state, data.action);
+      const next = (() => {
+        try { return tournamentReducer(r.state, data.action); }
+        catch (error) { if (error instanceof FinalBracketError) return error; throw error; }
+      })();
+      if (next instanceof FinalBracketError) return { reply: { status: 'rejected', error: next.message }, messages: [], persist: false };
       const snapshot = getPreviousSessionSnapshot(r.state, next);
       if (snapshot) { r.backups = [...r.backups.slice(-4), snapshot.state]; while (r.backups.length && JSON.stringify(r.backups).length > 2000000) r.backups.shift(); }
       if (next.currentSession !== r.state.currentSession || ['SET_STATE', 'CLEAR_DATA', 'RESET_TOURNAMENT'].includes(data.action.type)) {
