@@ -115,6 +115,20 @@ test('le serveur production démarre et archive la session quittée', async () =
     const currentClock = JSON.parse(await readFile(path.join(dataDir, 'timer_state.json'), 'utf8'));
     assert.equal(currentClock.session, 1);
     assert.deepEqual(currentClock.matchIds, []);
+
+    // Une demande incohérente ne doit ni être acceptée ni remplacer les données.
+    const rejected = await socket.timeout(3000).emitWithAck('tournament_action', {
+      id: 'invalid-final-bracket-test',
+      action: { type: 'GENERATE_FINAL_PHASE', payload: {
+        categoryId: 'cat-a', totalTeams: 8, mode: 'auto',
+        qualifiedTeams: Array.from({ length: 4 }, (_, i) => ({ id: 't'+i, categoryId: 'cat-a', poolId: 'p' }))
+      } }
+    });
+    assert.equal(rejected.status, 'rejected');
+    assert.match(rejected.error, /8 équipes/);
+    const afterRejected = JSON.parse(await readFile(path.join(dataDir, 'tournament_data.json'), 'utf8'));
+    assert.equal(afterRejected.finalMatches['cat-a'], undefined);
+    assert.equal(afterRejected.marker, 'session-one');
   } finally {
     if (socket) socket.close();
     if (server.exitCode === null) {
