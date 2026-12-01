@@ -6,6 +6,7 @@ import { receiveCourtScore } from '../utils/courtResults.ts';
 import { finalPhaseReducer } from '../context/reducers/finalPhaseReducer.ts';
 import { poolMatchReducer } from '../context/reducers/poolMatchReducer.ts';
 import { sessionReducer } from '../context/reducers/sessionReducer.ts';
+import { tournamentReducer } from '../context/tournamentReducer.ts';
 
 const pool = { id: 'm1', team1Id: 'a', team2Id: 'b', poolId: 'cat-pool', round: 'Pool', court: 1, sessionNumber: 1, score1: null, score2: null, status: 'pending', refereeId: null, scorerId: null };
 const final = { ...pool, id: 'f1', categoryId: 'cat', round: 'semiFinal', matchNumber: 1, isReady: true };
@@ -107,4 +108,14 @@ test('les nouveaux matchs sont planifiés sans déplacer un match déjà joué',
   assert.deepEqual(next.finalMatches.cat[0], state.finalMatches.cat[0]);
   assert.equal(next.finalMatches.cat[1].sessionNumber, 1);
   assert.equal(next.finalMatches.cat[1].court, 2);
+});
+
+test('le lancement réel par le reducer principal mémorise l’heure de fin prévue', () => {
+  const state={...fixture(),isTournamentStarted:false,currentSession:1,timerDuration:600,breakDuration:300};
+  state.matches.push({...pool,id:'m2',sessionNumber:2});
+  const startedAt=1700000000000;
+  const next=tournamentReducer(state,{type:'START_TOURNAMENT',payload:{startedAt}});
+  assert.equal(next.isTournamentStarted,true);
+  assert.equal(next.plannedPoolEndAt,startedAt+1500000);
+  assert.equal(tournamentReducer(next,{type:'START_TOURNAMENT',payload:{startedAt:startedAt+10000}}).plannedPoolEndAt,next.plannedPoolEndAt);
 });

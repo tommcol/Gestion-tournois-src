@@ -1,16 +1,21 @@
+import { balancedPoolSizes, swissMatchError } from '../utils/poolLogic';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useTournament } from '../context/TournamentContext';
 import { Match } from '../types';
 import { getAdminTeamName } from '../utils/helpers';
 
 const PoolsDisplay: React.FC = () => {
-    const { state, dispatch } = useTournament();
+    const { state, dispatch, socket, isPreviewMode } = useTournament();
     const { categories, teams, pools, matches, timerDuration, breakDuration } = state;
     const [selectedCategoryId, setSelectedCategoryId] = useState<string>(categories[0]?.id || '');
     const [teamsPerPool, setTeamsPerPool] = useState(4);
     const [tournamentType, setTournamentType] = useState<'traditional' | 'swiss'>('traditional');
     const [swissMatchCount, setSwissMatchCount] = useState(4);
+    const [generating, setGenerating] = useState(false);
+    const [generationMessage, setGenerationMessage] = useState('');
+    const generationPending = useRef(false);
+    const [useLegacySchedule, setUseLegacySchedule] = useState(false);
     const [isDoubleRoundRobin, setIsDoubleRoundRobin] = useState(false);
     
     const categoryTeamsCount = useMemo(() => {
@@ -28,28 +33,16 @@ const PoolsDisplay: React.FC = () => {
         const cat = categories.find(c => c.id === selectedCategoryId);
         if (cat) {
             setTournamentType(cat.tournamentType || 'traditional');
-            let initialMatchCount = cat.swissMatchCount || 4;
-            
-            // If teams count is odd, swiss match count MUST be even
-            if (categoryTeamsCount % 2 !== 0 && initialMatchCount % 2 !== 0) {
-                initialMatchCount = Math.max(2, initialMatchCount - 1);
-            }
-            
-            setSwissMatchCount(initialMatchCount);
+            setSwissMatchCount(cat.swissMatchCount ?? 4);
             setIsDoubleRoundRobin(cat.isDoubleRoundRobin || false);
         }
     }, [categories, selectedCategoryId, categoryTeamsCount]);
 
-    const swissMatchOptions = useMemo(() => {
-        const isEvenTeams = categoryTeamsCount % 2 === 0;
-        if (isEvenTeams) {
-            // Even teams: can have 2, 3, 4, 5, 6, 7, 8, 9, 10 matches
-            return [2, 3, 4, 5, 6, 7, 8, 9, 10];
-        } else {
-            // Odd teams: MUST have even number of matches (2, 4, 6, 8, 10)
-            return [2, 4, 6, 8, 10];
-        }
-    }, [categoryTeamsCount]);
+    const swissMatchOptions = useMemo(() => Array.from(
+        { length: Math.min(10, Math.max(0, categoryTeamsCount - 1)) },
+        (_, index) => index + 1,
+    ).filter(count => !swissMatchError(categoryTeamsCount, count)), [categoryTeamsCount]);
+    const swissError = swissMatchError(categoryTeamsCount, swissMatchCount);
 
     const simulation = useMemo(() => {
         const totalTeams = categoryTeamsCount;
@@ -59,7 +52,8 @@ const PoolsDisplay: React.FC = () => {
         }
 
         if (tournamentType === 'swiss') {
-            const totalMatches = Math.floor((totalTeams * swissMatchCount) / 2);
+            if (swissMatchError(totalTeams, swissMatchCount)) return { numberOfPools: 0, totalMatches: 0, matchesPerTeam: '—' };
+            const totalMatches = totalTeams * swissMatchCount / 2;
             return {
                 numberOfPools: 1,
                 totalMatches,
@@ -71,40 +65,15 @@ const PoolsDisplay: React.FC = () => {
             return { numberOfPools: 0, totalMatches: 0, matchesPerTeam: '0' };
         }
 
-        const numberOfFullPools = Math.floor(totalTeams / teamsPerPool);
-        const sizeOfLastPool = totalTeams % teamsPerPool;
+        const sizes = balancedPoolSizes(totalTeams, teamsPerPool);
         const multiplier = isDoubleRoundRobin ? 2 : 1;
-
-        if (sizeOfLastPool === 0) { // All pools are full
-            const numberOfPools = totalTeams / teamsPerPool;
-            const matchesPerPool = (teamsPerPool * (teamsPerPool - 1) / 2) * multiplier;
-            const totalMatches = numberOfPools * matchesPerPool;
-            const matchesPerTeam = (teamsPerPool - 1) * multiplier;
-            return {
-                numberOfPools,
-                totalMatches,
-                matchesPerTeam: `${matchesPerTeam}`
-            };
-        } else { // There's one smaller pool at the end
-            const numberOfPools = numberOfFullPools + 1;
-            const matchesInFullPools = numberOfFullPools * (teamsPerPool * (teamsPerPool - 1) / 2) * multiplier;
-            const matchesInLastPool = sizeOfLastPool > 1 ? (sizeOfLastPool * (sizeOfLastPool - 1) / 2) * multiplier : 0;
-            const totalMatches = matchesInFullPools + matchesInLastPool;
-
-            const matchesPerTeamInFullPool = (teamsPerPool - 1) * multiplier;
-            const matchesPerTeamInLastPool = sizeOfLastPool > 1 ? (sizeOfLastPool - 1) * multiplier : 0;
-
-            const minMatches = Math.min(matchesPerTeamInFullPool, matchesPerTeamInLastPool);
-            const maxMatches = Math.max(matchesPerTeamInFullPool, matchesPerTeamInLastPool);
-
-            const matchesPerTeam = minMatches === maxMatches ? `${minMatches}` : `${minMatches} à ${maxMatches}`;
-
-            return {
-                numberOfPools,
-                totalMatches,
-                matchesPerTeam
-            };
-        }
+        const min = (Math.min(...sizes) - 1) * multiplier;
+        const max = (Math.max(...sizes) - 1) * multiplier;
+        return {
+            numberOfPools: sizes.length,
+            totalMatches: sizes.reduce((sum, size) => sum + size * (size - 1) / 2, 0) * multiplier,
+            matchesPerTeam: min === max ? String(min) : `${min} à ${max}`,
+        };
     }, [categoryTeamsCount, teamsPerPool, tournamentType, swissMatchCount, isDoubleRoundRobin]);
 
     const globalSessionsInfo = useMemo(() => {
@@ -148,6 +117,7 @@ const PoolsDisplay: React.FC = () => {
     };
 
     const handleGeneratePools = () => {
+        if (generationPending.current || state.isTournamentStarted) return;
         if (teams.filter(t => t.categoryId === selectedCategoryId).length < 2) {
             alert("Pas assez d'équipes dans cette catégorie pour générer les poules.");
             return;
@@ -156,8 +126,8 @@ const PoolsDisplay: React.FC = () => {
             alert("Le nombre d'équipes par poule doit être d'au moins 2.");
             return;
         }
-        if (tournamentType === 'swiss' && (categoryTeamsCount % 2 !== 0) && (swissMatchCount % 2 !== 0)) {
-            alert("Avec un nombre impair d'équipes, le nombre de matchs par équipe doit être pair pour que tout le monde joue le même nombre de matchs.");
+        if (tournamentType === 'swiss' && swissError) {
+            alert(`${swissError} Choix compatibles : ${swissMatchOptions.join(', ') || 'aucun'}.`);
             return;
         }
 
@@ -172,16 +142,29 @@ const PoolsDisplay: React.FC = () => {
             }
         }
 
-        dispatch({ 
-            type: 'GENERATE_CATEGORY_POOLS_AND_MATCHES', 
-            payload: { 
-                categoryId: selectedCategoryId, 
-                teamsPerPool,
-                tournamentType,
-                swissMatchCount,
-                isDoubleRoundRobin
-            } 
-        });
+        generationPending.current = true;
+        setGenerating(true);
+        setGenerationMessage('');
+        // Laisser le navigateur afficher le statut avant le calcul en mode local.
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            dispatch({
+                type: 'GENERATE_CATEGORY_POOLS_AND_MATCHES',
+                payload: {
+                    categoryId: selectedCategoryId,
+                    teamsPerPool,
+                    tournamentType,
+                    swissMatchCount,
+                    isDoubleRoundRobin,
+                    useLegacySchedule,
+                },
+            }, reply => {
+                generationPending.current = false;
+                setGenerating(false);
+                setGenerationMessage(reply.status === 'received'
+                    ? 'Calendrier calculé.'
+                    : reply.error ?? 'Le calendrier n’a pas pu être calculé.');
+            });
+        }));
     };
 
     const handleResetPools = () => {
@@ -203,7 +186,7 @@ const PoolsDisplay: React.FC = () => {
 
     const handleStartTournament = () => {
         if (window.confirm("Êtes-vous prêt à diffuser le tournoi sur la TV ? Cela affichera les poules et les matchs à la place des sponsors.")) {
-            dispatch({ type: 'START_TOURNAMENT' });
+            dispatch({ type: 'START_TOURNAMENT', payload: { startedAt: Date.now() } });
         }
     };
 
@@ -256,7 +239,7 @@ const PoolsDisplay: React.FC = () => {
                             </div>
                         </div>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div className="grid grid-cols-1 canvas-md:grid-cols-2 gap-4 text-sm">
                         <div>
                             <div className="text-gray-500 dark:text-gray-400">Sessions Planifiées (Total)</div>
                             <div className="text-xl font-bold text-gray-800 dark:text-gray-100">{globalSessionsInfo.count}</div>
@@ -356,6 +339,7 @@ const PoolsDisplay: React.FC = () => {
                                         onChange={(e) => setSwissMatchCount(parseInt(e.target.value, 10))}
                                         className="bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm py-1 px-2"
                                     >
+                                        {swissError && <option value={swissMatchCount}>{swissMatchCount} (incompatible)</option>}
                                         {swissMatchOptions.map(n => (
                                             <option key={n} value={n}>{n} matchs</option>
                                         ))}
@@ -372,13 +356,22 @@ const PoolsDisplay: React.FC = () => {
                         <div className="flex items-center justify-between gap-4 flex-wrap">
                             <div className="flex items-center gap-2">
                                 {categoryPools.length > 0 && (
-                                    <button onClick={handleResetPools} className="bg-red-600 text-white py-2 px-4 rounded-md hover:bg-red-700 text-sm font-medium">Réinitialiser</button>
+                                    <button disabled={generating} onClick={handleResetPools} className="bg-red-600 text-white py-2 px-4 rounded-md hover:bg-red-700 text-sm font-medium">Réinitialiser</button>
                                 )}
-                                <button onClick={handleGeneratePools} className="bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 text-sm font-medium">
-                                    {categoryPools.length > 0 ? 'Régénérer le Planning' : 'Générer le Planning'}
+                                <label className="text-sm flex items-center gap-2">
+                                    <input type="checkbox" disabled={generating} checked={useLegacySchedule} onChange={event => setUseLegacySchedule(event.target.checked)} />
+                                    Utiliser le moteur historique
+                                </label>
+                                <button disabled={state.isTournamentStarted || generating} onClick={handleGeneratePools} className="bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 text-sm font-medium">
+                                    {generating ? 'Calcul en cours…' : categoryPools.length > 0 ? 'Régénérer le Planning' : 'Générer le Planning'}
                                 </button>
                             </div>
                             
+                            {(generating || generationMessage) && <p role="status" className="text-sm">
+                                {generating
+                                    ? isPreviewMode && socket?.connected === false ? 'Calcul demandé. Sur un tournoi connecté, la demande reprend au retour de la connexion.' : 'Le logiciel calcule le calendrier.'
+                                    : generationMessage}
+                            </p>}
                             {categoryTeamsCount > 1 && (
                                 <div className="p-2 px-4 bg-blue-50 dark:bg-gray-700/50 border border-blue-200 dark:border-gray-600 rounded-md flex gap-6 items-center">
                                     <div className="flex items-center gap-2">
@@ -402,7 +395,7 @@ const PoolsDisplay: React.FC = () => {
                 {categoryPools.length === 0 && <p className="text-center text-gray-500 dark:text-gray-400 py-8">Le planning pour cette catégorie n'a pas encore été généré.</p>}
 
                 {tournamentType === 'traditional' && categoryPools.length > 0 && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+                    <div className="grid grid-cols-1 canvas-md:grid-cols-2 canvas-lg:grid-cols-3 gap-4 mb-6">
                         {categoryPools.map((pool, index) => (
                             <div key={pool.id} className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm border border-gray-100 dark:border-gray-700">
                                 <h4 className="font-bold text-blue-600 dark:text-blue-400 mb-2 flex items-center justify-between">

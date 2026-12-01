@@ -177,7 +177,7 @@ const TVStandings: React.FC<TVStandingsProps> = ({ isFinal, pageIndex, setPageIn
                         className="w-4 h-8 rounded-full"
                         style={{ backgroundColor: currentCategory.color }}
                     ></div>
-                    <h2 className="text-3xl md:text-4xl font-black text-white uppercase tracking-tighter">
+                    <h2 className="text-4xl font-black text-white uppercase tracking-tighter">
                         Classement {isPoolStageFinished ? 'Final' : ''} : {currentCategory.name}
                     </h2>
                 </div>

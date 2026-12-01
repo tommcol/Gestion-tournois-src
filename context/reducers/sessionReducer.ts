@@ -2,6 +2,7 @@
 import { TournamentState, TournamentAction } from '../../types';
 import { calculateAllStandings } from '../../utils/standingsLogic';
 import { scheduleFinalMatches } from '../../utils/scheduleLogic';
+import { finalPhaseLaunchIssue, FinalBracketError } from '../../utils/finalPhaseLogic';
 
 export const sessionReducer = (state: TournamentState, action: TournamentAction): TournamentState => {
   switch (action.type) {
@@ -45,6 +46,10 @@ export const sessionReducer = (state: TournamentState, action: TournamentAction)
       };
     }
     case 'START_FINAL_PHASE': {
+      if (!state.isFinalPhase) {
+        const issue = finalPhaseLaunchIssue(state.finalMatches);
+        if (issue) throw new FinalBracketError(issue);
+      }
       const scheduledFinalMatches = scheduleFinalMatches(state.finalMatches, state.numberOfCourts, state.categories);
       
       return {
@@ -55,12 +60,18 @@ export const sessionReducer = (state: TournamentState, action: TournamentAction)
         finalMatches: scheduledFinalMatches,
       };
     }
-    case 'START_TOURNAMENT':
+    case 'START_TOURNAMENT': {
+      const sessionCount = state.matches.reduce((maximum, match) => Math.max(maximum, match.sessionNumber ?? 0), 0);
+      const startedAt = action.payload?.startedAt;
+      const duration = sessionCount * state.timerDuration + Math.max(0, sessionCount - 1) * state.breakDuration;
       return {
         ...state,
         isTournamentStarted: true,
         currentSession: 1,
+        plannedPoolEndAt: state.isTournamentStarted ? state.plannedPoolEndAt
+          : startedAt && Number.isFinite(startedAt) && sessionCount ? startedAt + duration * 1000 : undefined,
       };
+    }
     case 'RESET_SESSIONS': {
       const newMatches = state.matches.map(m => ({
         ...m,
@@ -78,6 +89,7 @@ export const sessionReducer = (state: TournamentState, action: TournamentAction)
         isPoolStageFinished: false,
         isFinalPhase: false,
         isTournamentStarted: false,
+        plannedPoolEndAt: undefined,
         matches: newMatches,
         standings: calculateAllStandings(state.pools, newMatches),
       };

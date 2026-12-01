@@ -166,7 +166,7 @@ const TeamForm: React.FC<TeamFormProps> = ({ team, onSave, onCancel, isRefereeMa
                     </div>
                     
                     {isDetailedRegistration && (
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="grid grid-cols-1 canvas-md:grid-cols-3 gap-4">
                              <input required placeholder="Prénom" type="text" value={player.firstName} onChange={e => handlePlayerChange(player.id, 'firstName', e.target.value)} className="bg-gray-50 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded-md p-2" />
                              <input required placeholder="Nom" type="text" value={player.lastName} onChange={e => handlePlayerChange(player.id, 'lastName', e.target.value)} className="bg-gray-50 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded-md p-2" />
                              <select value={player.gender} onChange={e => handlePlayerChange(player.id, 'gender', e.target.value as 'Homme' | 'Femme')} className="bg-gray-50 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded-md p-2">
@@ -353,7 +353,7 @@ const TeamManager: React.FC = () => {
             <h1 className="text-3xl font-bold">Gestion des Équipes</h1>
             
             <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-md">
-                <div className="flex flex-col md:flex-row justify-between items-center border-b border-gray-200 dark:border-gray-700 pb-3 mb-4 gap-4">
+                <div className="flex flex-col canvas-md:flex-row justify-between items-center border-b border-gray-200 dark:border-gray-700 pb-3 mb-4 gap-4">
                      <div role="tablist" className="flex items-center gap-2 flex-wrap">
                         {categories.map(category => (
                             <button

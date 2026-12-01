@@ -1,13 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_APPEARANCE, resolveAppearance, themeVariables, contrast, readableAccent, COLOR_PRESETS } from '../utils/appearance.ts';
+import { DEFAULT_APPEARANCE, effectiveColorMode, resolveAppearance, themeVariables, contrast, readableAccent, COLOR_PRESETS } from '../utils/appearance.ts';
 import { configReducer } from '../context/reducers/configReducer.ts';
 import { globalReducer } from '../context/reducers/globalReducer.ts';
 import { initialData } from '../data/initialData.ts';
 
 test('une ancienne sauvegarde sans apparence reçoit le Bleu électrique, avec deux fonds indépendants', () => {
   assert.deepEqual(resolveAppearance(), DEFAULT_APPEARANCE);
-  assert.equal(resolveAppearance().organizer.mode, 'light');
+  assert.equal(resolveAppearance().organizer.mode, 'system');
+  assert.equal(effectiveColorMode(resolveAppearance().organizer, true), 'dark');
+  assert.equal(effectiveColorMode(resolveAppearance().organizer, false), 'light');
+  assert.equal(effectiveColorMode({ ...resolveAppearance().organizer, mode: 'light' }, true), 'light');
   assert.equal(resolveAppearance().tv.mode, 'dark');
   assert.deepEqual(resolveAppearance({ organizer: { accent: 'red; background: black', mode: 'incorrect' } }), DEFAULT_APPEARANCE);
 });

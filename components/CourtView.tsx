@@ -33,8 +33,14 @@ const CourtView: React.FC<{ courtNumber: number }> = ({ courtNumber }) => {
   useEffect(() => {
     const current = draftRef.current;
     if (!available || current?.matchId === available.id) return;
-    // Un résultat non reçu reste affiché, même si le PC est passé à la suite.
-    if (current && current.phase !== 'sent') return;
+    // Un résultat saisi reste affiché jusqu'à sa réception par le PC.
+    if (current && current.phase !== 'sent') {
+      const confirmed = current.categoryId
+        ? state.finalMatches[current.categoryId]?.find(match => match.id === current.matchId)
+        : state.matches.find(match => match.id === current.matchId);
+      const untouched = current.phase === 'waiting' || current.phase === 'ready';
+      if (!untouched || confirmed?.status !== 'finished') return;
+    }
     const t1 = state.teams.find(t => t.id === available.team1Id);
     const t2 = state.teams.find(t => t.id === available.team2Id);
     const b1 = getStartingBonus(t1), b2 = getStartingBonus(t2);
@@ -43,7 +49,7 @@ const CourtView: React.FC<{ courtNumber: number }> = ({ courtNumber }) => {
       team1Name: t1?.name || 'Équipe 1', team2Name: t2?.name || 'Équipe 2', score1: b1, score2: b2,
       fouls1: 0, fouls2: 0, bonus1: b1, bonus2: b2, phase: 'waiting', running: false,
       remaining: state.timerDuration, session: state.currentSession });
-  }, [available?.id, state.currentSession, state.teams, state.timerDuration, courtNumber, save, draft?.phase]);
+  }, [available?.id, state.currentSession, state.teams, state.matches, state.finalMatches, state.timerDuration, courtNumber, save, draft?.phase]);
 
   const submit = useCallback((automatic = false) => {
     const current = draftRef.current;
@@ -129,7 +135,7 @@ const CourtView: React.FC<{ courtNumber: number }> = ({ courtNumber }) => {
   };
   const locked = !!draft && ['pending', 'sent', 'conflict'].includes(draft.phase);
   const time = draft?.remaining ?? state.timerDuration;
-  return <div className="min-h-screen bg-gray-100 dark:bg-gray-900 max-w-[500px] mx-auto flex flex-col">
+  return <div className="min-h-full bg-gray-100 dark:bg-gray-900 max-w-[500px] mx-auto flex flex-col">
     <header className="bg-blue-700 text-white p-4 flex justify-between items-center"><div><div className="text-xs">Session {draft?.session || state.currentSession}</div><h1 className="text-xl font-bold">Terrain {courtNumber}</h1></div><div className="text-3xl font-mono font-bold">{draft?.overtime ? 'Prolongation' : `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`}</div></header>
     <div role="status" className={`p-3 text-center text-sm font-bold ${connected ? 'bg-green-100 text-green-900' : 'bg-amber-100 text-amber-900'}`}>{connected ? (getOnlineSession() ? 'Connecté au tournoi en ligne' : 'Connecté au PC') : 'Hors connexion — gardez cette page ouverte. Les points et fautes restent sur cette tablette.'}</div>
     {storageError && <p role="alert" className="p-3 bg-red-100 text-red-900">La tablette ne peut pas garder les données. Notez le score et les fautes sur papier avant de fermer cette page.</p>}

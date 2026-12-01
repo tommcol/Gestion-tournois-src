@@ -44,3 +44,21 @@ export function tvSessions(state: TournamentState, clock: ClockSnapshot | null) 
   const next = state.currentSession + (launched ? 1 : 0);
   return { next, results: moment === 'poolsOver' ? Math.max(1, ...state.matches.map(m => m.sessionNumber || 0)) : state.currentSession - 1 };
 }
+
+export function estimateFinalsEnd(matches: FinalMatch[], clock: ClockSnapshot | null, duration: number, pause: number, now: number): number | undefined {
+  const pending = matches.filter(match => !completeMatch(match));
+  if (!pending.length || pending.some(match => !match.sessionNumber || match.isOvertime)) return;
+  const sessions = new Set(pending.map(match => match.sessionNumber!));
+  const laterSessions = sessions.size - 1;
+  const firstSession = Math.min(...sessions);
+  const currentMatches = pending.filter(match => match.sessionNumber === firstSession);
+  const applies = clock?.finals && currentMatches.some(match => clock.matchIds.includes(match.id));
+  const relevant = applies ? clock : null;
+  let activeSeconds = duration;
+  if (relevant?.type === 'prestart_begin' && relevant.endsAt) activeSeconds += remainingSeconds(relevant.endsAt, now);
+  else if (relevant?.type === 'timer_pause') activeSeconds = relevant.payload?.timeLeft ?? duration;
+  else if (relevant?.type === 'timer_end') return;
+  else if (relevant?.endsAt) activeSeconds = remainingSeconds(relevant.endsAt, now);
+  else if (clock?.finals && clock.type === 'timer_end' && clock.breakEndsAt) activeSeconds += remainingSeconds(clock.breakEndsAt, now);
+  return now + 1000 * (activeSeconds + laterSessions * (duration + pause));
+}

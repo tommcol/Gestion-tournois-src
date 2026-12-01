@@ -374,6 +374,7 @@ const TVDisplay: React.FC = () => {
                                             key={`matches-session-${isCurrentSessionLaunched ? currentSession + 1 : currentSession}`}
                                             matches={displayMatches}
                                             teams={teams}
+                                            officials={state.officials}
                                             categories={categories}
                                             sessionNumber={isCurrentSessionLaunched ? currentSession + 1 : currentSession}
                                             getTeam={getTeam}

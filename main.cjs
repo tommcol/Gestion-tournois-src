@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const http = require('http');
 const { spawn } = require('child_process');
+const { randomUUID } = require('crypto');
 
 // Gestion du rechargement automatique en développement
 try {
@@ -12,7 +13,7 @@ try {
 let mainWindow;
 let serverProcess = null;
 
-function waitForLocalServer(timeoutMs = 20000) {
+function waitForLocalServer(instanceId, timeoutMs = 20000) {
   const startedAt = Date.now();
 
   return new Promise((resolve, reject) => {
@@ -28,15 +29,21 @@ function waitForLocalServer(timeoutMs = 20000) {
     };
 
     const check = () => {
+      if (settled) return;
       const request = http.get('http://127.0.0.1:3000/health', (response) => {
-        response.resume();
-        if (response.statusCode === 200) {
-          finish();
-          return;
-        }
-        retry();
+        let body = '';
+        response.setEncoding('utf8');
+        response.on('data', chunk => { if (body.length < 4096) body += chunk; });
+        response.on('end', () => {
+          try {
+            if (response.statusCode === 200 && JSON.parse(body).instanceId === instanceId) {
+              finish(); return;
+            }
+          } catch {}
+          retry();
+        });
+        response.on('error', retry);
       });
-
       request.setTimeout(1000, () => request.destroy());
       request.on('error', retry);
     };
@@ -47,7 +54,8 @@ function waitForLocalServer(timeoutMs = 20000) {
         finish(new Error('Le serveur local ne répond pas.'));
         return;
       }
-      retryTimer = setTimeout(check, 300);
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(check, 100);
     };
 
     serverProcess.once('error', finish);
@@ -64,6 +72,7 @@ function startPackagedServer() {
   const userDataDir = app.getPath('userData');
   fs.mkdirSync(userDataDir, { recursive: true });
 
+  const instanceId = randomUUID();
   serverProcess = spawn(process.execPath, [serverEntry], {
     cwd: userDataDir,
     windowsHide: true,
@@ -73,13 +82,14 @@ function startPackagedServer() {
       ELECTRON_RUN_AS_NODE: '1',
       NODE_ENV: 'production',
       PORT: '3000',
+      TOURNAMENT_INSTANCE_ID: instanceId,
       TOURNAMENT_APP_DIR: appResourcesDir,
       TOURNAMENT_DATA_DIR: userDataDir,
       TOURNAMENT_UPLOADS_DIR: path.join(userDataDir, 'uploads')
     }
   });
 
-  return waitForLocalServer();
+  return waitForLocalServer(instanceId);
 }
 
 function createWindow() {

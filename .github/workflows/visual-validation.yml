@@ -1,0 +1,28 @@
+name: Validation graphique SRC
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --prefix .visual-tools --no-save --package-lock=false playwright@1.51.1
+      - run: node .visual-tools/node_modules/playwright/cli.js install --with-deps chromium
+      - run: node --import tsx scripts/visualTournament.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SRC-captures-regie
+          path: visual-results/
+          if-no-files-found: warn

@@ -67,3 +67,20 @@ test('une personne polyvalente couvre la table pendant les pauses du marqueur, s
   assert.ok(next.matches.slice(0,7).some(m=>m.scorerId!=='official-b-marque'));
   for(const p of s.officials)assert.ok(next.matches.filter(m=>m.refereeId===p.id||m.scorerId===p.id).length<=7);
 });
+
+test('une réaffectation couvre deux terrains quand un seul arbitre peut officier sur le second', () => {
+  const state = fixture(4, 2);
+  state.teams.push(
+    { id: 'c', categoryId: 'c', poolId: 'other', players: [] },
+    { id: 'd', categoryId: 'c', poolId: 'other', players: [] },
+    { id: 'reserve', categoryId: 'c', poolId: 'other', players: [{ id: 'z-player', roles: ['Arbitre'] }] },
+  );
+  state.matches = state.matches.map(match => match.court === 2
+    ? { ...match, team1Id: 'c', team2Id: 'd', poolId: 'other' } : match);
+  state.officials = [staff('volunteer')];
+  const result = reassignOfficials(state);
+  assert.equal(result.matches[0].refereeId, 'z-player');
+  assert.equal(result.matches[1].refereeId, 'official-volunteer');
+  assert.equal(result.matches.filter(match => match.refereeId === 'z-player').length, 1);
+  assert.ok(result.matches.filter(match => match.refereeId === 'official-volunteer').length <= 3);
+});

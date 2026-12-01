@@ -1,11 +1,15 @@
 import { officialName } from '../utils/officialAssignments';
 import { finalMatchStartIssue } from '../utils/finalMatchSafety';
-import { subscribeCourtReadiness } from '../utils/socketSubscriptions';
 import React, { useState, useMemo, useEffect } from 'react';
-import { useTournament } from '../context/TournamentContext';
+import { useCourtReadiness, useTournament } from '../context/TournamentContext';
 import { getAllQualifiedTeams } from '../utils/standingsLogic';
 import { Team, FinalMatch, Standing } from '../types';
 import ManualPairingsEditor from './ManualPairingsEditor';
+import SpeakerAnnouncements from './SpeakerAnnouncements';
+import FinalsEndEstimate from './FinalsEndEstimate';
+import FinalsDesk from './FinalsDesk';
+import { finalPhaseLaunchIssue } from '../utils/finalPhaseLogic';
+import { completeMatch, currentFinalMatches } from '../utils/tournamentFlow';
 import ScoreDialog from './ScoreDialog';
 
 const roundNames: Record<FinalMatch['round'], string> = {
@@ -28,7 +32,7 @@ const FinalPhaseManager: React.FC = () => {
     const [editingMatch, setEditingMatch] = useState<FinalMatch | null>(null);
     const [isRankingVisible, setIsRankingVisible] = useState(false);
     const [selectedRound, setSelectedRound] = useState<FinalMatch['round'] | null>(null);
-    const [readyCourts, setReadyCourts] = useState<number[]>([]);
+    const [readyCourts] = useCourtReadiness();
     const [showConfig, setShowConfig] = useState(
         !selectedCategoryId || (state.finalMatches[selectedCategoryId] || []).length === 0
     );
@@ -39,10 +43,6 @@ const FinalPhaseManager: React.FC = () => {
         setShowConfig(!hasFinalMatches);
     }, [selectedCategoryId, state.finalMatches]);
 
-    useEffect(() => {
-        if (!socket) return;
-      return subscribeCourtReadiness(socket, setReadyCourts);
-    }, [socket]);
 
     useEffect(() => {
         if (!selectedCategoryId && categories[0]) {
@@ -93,6 +93,8 @@ const FinalPhaseManager: React.FC = () => {
 
 
     const handleStartFinalPhase = () => {
+        const issue = finalPhaseLaunchIssue(state.finalMatches);
+        if (issue) { window.alert(issue); return; }
         const concerned = new Set(Object.keys(state.finalMatches));
         const missing = state.matches.filter(m => m.status !== 'finished' && state.teams.some(t => t.id === m.team1Id && concerned.has(t.categoryId)));
         if (missing.length && !window.confirm('Il manque des scores de poule :\n' + missing.map(m => `${state.teams.find(t => t.id === m.team1Id)?.name} / ${state.teams.find(t => t.id === m.team2Id)?.name} (session ${m.sessionNumber})`).join('\n') + '\nLes tableaux déjà créés ne seront pas recalculés. Continuer ?')) return;
@@ -221,14 +223,9 @@ const FinalPhaseManager: React.FC = () => {
     }
 
     const handleGenerate = () => {
-        if (qualifiedTeams.length < 2) {
-            alert(`Pas assez d'équipes qualifiées pour générer un tableau.`);
+        if (qualifiedTeams.length !== finalPhaseConfig.totalTeams) {
+            alert(`Impossible : ${qualifiedTeams.length} équipes qualifiées pour ${finalPhaseConfig.totalTeams} places. Choisissez une taille de tableau adaptée.`);
             return;
-        }
-        if (qualifiedTeams.length < finalPhaseConfig.totalTeams) {
-            if (!window.confirm(`Attention : Seules ${qualifiedTeams.length} équipes sur ${finalPhaseConfig.totalTeams} requises sont qualifiées. Voulez-vous continuer avec un tableau incomplet ?`)) {
-                return;
-            }
         }
 
         // NOUVEAU : vérifier si des scores existent déjà
@@ -372,9 +369,9 @@ const FinalPhaseManager: React.FC = () => {
                     {selectedRound && matchesByRound[selectedRound] && (
                         <>
                             <div className={`grid gap-4 ${
-                            matchesByRound[selectedRound].length <= 2 ? 'grid-cols-1 md:grid-cols-2' :
+                            matchesByRound[selectedRound].length <= 2 ? 'grid-cols-1 canvas-md:grid-cols-2' :
                             matchesByRound[selectedRound].length <= 4 ? 'grid-cols-2' :
-                            'grid-cols-2 lg:grid-cols-4'
+                            'grid-cols-2 canvas-lg:grid-cols-4'
                         }`}>
                             {matchesByRound[selectedRound].map(match => {
                                 const team1 = getTeam(match.team1Id);
@@ -488,13 +485,55 @@ const FinalPhaseManager: React.FC = () => {
         )
     };
     
+    const finalAnnouncements = useMemo(() => {
+        if (!isFinalPhase) return [];
+        const teamsById = new Map(teams.map(team => [team.id, team.name]));
+        const currentCategories = jourJView ? categories : categories.filter(category => category.id === selectedCategoryId);
+        const announcements = currentCategories.flatMap(category => {
+            const games = state.finalMatches[category.id] ?? [];
+            const calls = currentFinalMatches(games).flatMap(match => {
+                if (completeMatch(match) || !match.court || !match.team1Id || !match.team2Id) return [];
+                const first = teamsById.get(match.team1Id);
+                const second = teamsById.get(match.team2Id);
+                return first && second ? [{
+                    id: `final-call-${match.id}`,
+                    text: `${roundNames[match.round]}, ${category.name}. Terrain ${match.court}, ${first} contre ${second}.`,
+                    priority: true,
+                }] : [];
+            });
+            const last = games.find(match => match.round === 'final' && completeMatch(match));
+            const winner = last?.winnerId ? teamsById.get(last.winnerId) : undefined;
+            return winner && last ? [...calls, {
+                id: `winner-${last.id}`,
+                text: `Bravo à ${winner}, qui remporte la catégorie ${category.name} !`,
+                priority: false,
+            }] : calls;
+        });
+        const allGames = Object.values(state.finalMatches).flat();
+        if (jourJView && allGames.some(match => match.round === 'final') && allGames.every(completeMatch)) {
+            announcements.push({
+                id: 'tournament-close',
+                text: 'Tous les matchs sont terminés. Merci aux équipes, aux officiels, aux bénévoles et au public. Nous vous invitons à la remise des récompenses.',
+                priority: false,
+            });
+        }
+        return announcements;
+    }, [isFinalPhase, teams, jourJView, categories, selectedCategoryId, state.finalMatches]);
+
     const team1 = editingMatch ? getTeam(editingMatch.team1Id) : null;
     const team2 = editingMatch ? getTeam(editingMatch.team2Id) : null;
 
     return (
-        <div className="flex flex-col h-[calc(100vh-6rem)]">
+        <div className="flex flex-col h-full">
             <div className="shrink-0 mb-4">
                 <h1 className="text-3xl font-bold mb-4">Phase Finale</h1>
+                {isFinalPhase && <FinalsEndEstimate />}
+                {isFinalPhase && <details className="mb-3 rounded border p-2">
+                    <summary className="cursor-pointer">Annonces des finales</summary>
+                    <div className="mt-2 max-h-56 overflow-y-auto">
+                        <SpeakerAnnouncements announcements={finalAnnouncements} />
+                    </div>
+                </details>}
 
                 {/* ONGLETS TOUJOURS VISIBLES EN HAUT */}
                 <div role="tablist" className="flex items-center gap-2 flex-wrap border-b border-gray-200 dark:border-gray-700 pb-3 flex-shrink-0">
@@ -535,35 +574,10 @@ const FinalPhaseManager: React.FC = () => {
                 {jourJView && (
                     <div className="space-y-2">
 
-                        {/* Indicateurs terrains prêts - même que GlobalSchedule */}
-                        {enableCourtView && (
-                            <div className="flex items-center gap-2 flex-wrap p-3 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
-                                <span className="text-xs font-bold text-gray-500 uppercase">Terrains :</span>
-                                {Array.from({ length: numberOfCourts }, (_, i) => i + 1).map(court => {
-                                    const isReady = readyCourts.includes(court);
-                                    return (
-                                        <button
-                                            key={court}
-                                            onClick={() => {
-                                                if (isReady) {
-                                                    socket?.emit('court_ready_cancel', { court });
-                                                } else {
-                                                    socket?.emit('court_ready', { court, matchId: null, manual: true });
-                                                }
-                                            }}
-                                            className={`flex items-center gap-1.5 px-2 py-1 rounded-md border text-xs font-black ${
-                                                isReady
-                                                    ? 'bg-green-50 border-green-200 text-green-600'
-                                                    : 'bg-transparent border-gray-200 text-gray-400'
-                                            }`}
-                                        >
-                                            <div className={`w-2.5 h-2.5 rounded-full ${isReady ? 'bg-green-500' : 'bg-gray-300'}`} />
-                                            T{court}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        )}
+                        <FinalsDesk state={state} readyCourts={readyCourts} toggleReady={court => {
+                            if (readyCourts.includes(court)) socket?.emit('court_ready_cancel', { court });
+                            else socket?.emit('court_ready', { court, matchId: null, manual: true });
+                        }} />
 
                         {/* Matchs groupés par tour puis par catégorie */}
                         {(['roundOf32', 'roundOf16', 'quarterFinal', 'semiFinal', 'thirdPlace', 'final'] as FinalMatch['round'][]).map(round => {
@@ -776,7 +790,7 @@ const FinalPhaseManager: React.FC = () => {
                     </div>
                 )}
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 canvas-md:grid-cols-2 canvas-lg:grid-cols-3 gap-4">
                     <div className="space-y-1">
                         <label className="text-xs font-semibold text-gray-500 uppercase">Terrains dédiés</label>
                         <input 
@@ -810,7 +824,7 @@ const FinalPhaseManager: React.FC = () => {
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 canvas-md:grid-cols-2 canvas-lg:grid-cols-3 gap-4">
                      {!isSwiss ? (
                         <select value={finalPhaseConfig.teamsPerPool} onChange={e => dispatch({type: 'UPDATE_FINAL_CONFIG', payload: { categoryId: selectedCategoryId, config: {...finalPhaseConfig, teamsPerPool: +e.target.value}}})} className="bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded-md p-2">
                             {[1,2,3,4].map(n => <option key={n} value={n}>{n} qualifié(s) par poule</option>)}
@@ -918,7 +932,10 @@ const FinalPhaseManager: React.FC = () => {
                 )}
 
                 <div className="flex justify-end gap-2 pt-4 border-t border-gray-200 dark:border-gray-700">
-                    <button onClick={handleGenerate} className="bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700">Générer</button>
+                    {qualifiedTeams.length !== finalPhaseConfig.totalTeams && (
+                        <p role="status" className="text-sm text-red-600 dark:text-red-400 self-center">Tableau impossible : {qualifiedTeams.length}/{finalPhaseConfig.totalTeams} équipes qualifiées. Choisissez une taille adaptée.</p>
+                    )}
+                    <button disabled={qualifiedTeams.length !== finalPhaseConfig.totalTeams} onClick={handleGenerate} className="bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed">Générer</button>
                     <button onClick={handleDelete} className="bg-red-600 text-white py-2 px-4 rounded-md hover:bg-red-700">Supprimer la Phase Finale</button>
                 </div>
             </div>

@@ -2,6 +2,35 @@
 import { Team, Pool, FinalMatch, Category, Standing } from '../types';
 import { generateId } from './id';
 
+/** Un tableau vierge reste possible en mode manuel ; un tableau à jouer doit être complet. */
+export class FinalBracketError extends Error {}
+
+export function finalOpeningIssue(matches: FinalMatch[], totalTeams: number): string | null {
+    if (![4, 8, 16, 32].includes(totalTeams) || matches.length !== totalTeams / 2) {
+        return 'Taille du tableau final invalide.';
+    }
+    const ids = matches.flatMap(m => [m.team1Id, m.team2Id]);
+    if (ids.some(id => typeof id !== 'string' || !id)) {
+        return 'Tous les matchs du premier tour doivent avoir deux équipes. Complétez le tableau ou choisissez une taille inférieure.';
+    }
+    if (new Set(ids).size !== totalTeams) return 'Une équipe ne peut apparaître qu’une seule fois au premier tour.';
+    return null;
+}
+
+
+// Les places issues des tours précédents peuvent rester vides ; pas celles du premier tour.
+export function finalPhaseLaunchIssue(byCategory: Record<string, FinalMatch[]>): string | null {
+    const groups = Object.values(byCategory).filter(matches => matches.length > 0);
+    if (!groups.length) return 'Générez au moins un tableau final complet.';
+    for (const matches of groups) {
+        const opening = matches.filter(m => !m.sourceMatch1 && !m.sourceMatch2);
+        if (!opening.length || opening.some(m => !m.team1Id || !m.team2Id || m.team1Id === m.team2Id)) {
+            return 'Le premier tour d’un tableau final est incomplet. Terminez les appariements avant de lancer les finales.';
+        }
+    }
+    return null;
+}
+
 export const createEmptyPairings = (totalTeams: number, categoryId: string): FinalMatch[] => {
     const matches: FinalMatch[] = [];
     const rounds: { [key: number]: 'semiFinal' | 'quarterFinal' | 'roundOf16' | 'roundOf32' } = { 4: 'semiFinal', 8: 'quarterFinal', 16: 'roundOf16', 32: 'roundOf32' };
@@ -132,10 +161,9 @@ export const generateAutoPairings = (
         qualifiedTeams.find(team => team.id === standing.teamId) || null
     ).filter(Boolean); 
     
-    if (rankedTeams.length < totalTeams) {
-        for(let i = rankedTeams.length; i < totalTeams; i++) {
-            rankedTeams.push(null);
-        }
+    if (![4, 8, 16, 32].includes(totalTeams)) throw new FinalBracketError('Taille du tableau final invalide.');
+    if (qualifiedTeamIds.size !== totalTeams || qualifiedTeams.length !== totalTeams || rankedTeams.length !== totalTeams) {
+        throw new FinalBracketError(`Impossible de générer un tableau à ${totalTeams} équipes : ${qualifiedTeamIds.size} qualifiées distinctes, ${rankedTeams.length} classées. Choisissez une taille adaptée ou vérifiez les classements.`);
     }
 
     const pairings: FinalMatch[] = [];
@@ -176,6 +204,8 @@ export const generateAutoPairings = (
         });
     }
 
+    const issue = finalOpeningIssue(pairings, totalTeams);
+    if (issue) throw new FinalBracketError(issue);
     return generateBracket(pairings, categoryId);
 };
 

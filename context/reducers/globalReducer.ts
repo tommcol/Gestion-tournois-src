@@ -81,6 +81,7 @@ export const globalReducer = (state: TournamentState, action: TournamentAction):
         isPoolStageFinished: false,
         isFinalPhase: false,
         isTournamentStarted: false,
+        plannedPoolEndAt: undefined,
         // Keeps categories, sponsors, config and sound config
       };
     case 'RESET_TOURNAMENT':
@@ -128,17 +129,13 @@ export const globalReducer = (state: TournamentState, action: TournamentAction):
         isPoolStageFinished: false,
         isFinalPhase: false,
         isTournamentStarted: false,
+        plannedPoolEndAt: undefined,
         enableCourtView: false,
       };
     case 'UPDATE_PLAYLIST':
       return {
         ...state,
         playlist: action.payload
-      };
-    case 'START_TOURNAMENT':
-      return {
-        ...state,
-        isTournamentStarted: true
       };
     default:
       return state;

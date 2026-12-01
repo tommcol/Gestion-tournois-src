@@ -2,7 +2,7 @@
 import { validScore } from '../../utils/tournamentFlow';
 import { finalMatchStartIssue } from '../../utils/finalMatchSafety';
 import { TournamentState, TournamentAction, FinalMatch } from '../../types';
-import { generateAutoPairings, createEmptyPairings, generateBracket, updateWinnerInFinals } from '../../utils/finalPhaseLogic';
+import { generateAutoPairings, createEmptyPairings, generateBracket, updateWinnerInFinals, finalOpeningIssue, FinalBracketError } from '../../utils/finalPhaseLogic';
 
 export const finalPhaseReducer = (state: TournamentState, action: TournamentAction): TournamentState => {
   switch (action.type) {
@@ -15,6 +15,8 @@ export const finalPhaseReducer = (state: TournamentState, action: TournamentActi
     }
     case 'GENERATE_FINAL_PHASE': {
       const { categoryId, qualifiedTeams, totalTeams, mode } = action.payload;
+      if (![4, 8, 16, 32].includes(totalTeams)) throw new FinalBracketError('Taille du tableau final invalide.');
+      if (mode === 'auto' && (!Array.isArray(qualifiedTeams) || qualifiedTeams.some(team => !team || team.categoryId !== categoryId))) throw new FinalBracketError('Équipes qualifiées invalides pour cette catégorie.');
       let newMatchesForCategory: FinalMatch[] = [];
       if(mode === 'auto') {
         newMatchesForCategory = generateAutoPairings(
@@ -37,6 +39,9 @@ export const finalPhaseReducer = (state: TournamentState, action: TournamentActi
     }
     case 'UPDATE_MANUAL_PAIRINGS': {
       const { categoryId, matches } = action.payload;
+      if (!Array.isArray(matches)) throw new FinalBracketError('Tableau final invalide.');
+      const issue = finalOpeningIssue(matches, matches.length * 2);
+      if (issue) throw new FinalBracketError(issue);
       const completeBracket = generateBracket(matches, categoryId);
       return { 
         ...state,

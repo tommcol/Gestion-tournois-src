@@ -98,3 +98,17 @@ test('prolongation Cloudflare durable : un point refusé, deux points acceptés 
   assert.equal(restored.handle(principal, 'court_submit', { ...data, score1: 10 }).reply.status, 'overtime');
   assert.equal(restored.handle(principal, 'court_submit', { ...data, score1: 11, score2: 10 }).reply.status, 'received');
 });
+
+test('Cloudflare refuse les quarts à quatre équipes sans modifier le tableau ni la révision', () => {
+  const room = RoomEngine.create(fixture(4));
+  const before = structuredClone(room.record);
+  const result = room.handle({ role: 'admin' }, 'tournament_action', {
+    id: 'invalid-bracket', action: { type: 'GENERATE_FINAL_PHASE', payload: {
+      categoryId: 'c', qualifiedTeams: room.record.state.teams, totalTeams: 8, mode: 'auto'
+    } }
+  });
+  assert.equal(result.reply.status, 'rejected');
+  assert.match(result.reply.error, /8 équipes/);
+  assert.deepEqual(room.record, before);
+  assert.equal(result.persist, false);
+});
