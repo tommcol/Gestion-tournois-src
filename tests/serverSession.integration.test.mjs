@@ -26,6 +26,7 @@ test('le serveur production démarre et archive la session quittée', async () =
       ...process.env,
       NODE_ENV: 'production',
       PORT: String(port),
+      TOURNAMENT_INSTANCE_ID: 'test-instance-src',
       TOURNAMENT_APP_DIR: process.cwd(),
       TOURNAMENT_DATA_DIR: dataDir,
       TOURNAMENT_UPLOADS_DIR: path.join(dataDir, 'uploads')
@@ -44,6 +45,8 @@ test('le serveur production démarre et archive la session quittée', async () =
       }
     });
 
+    const health = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+    assert.equal(health.instanceId, 'test-instance-src');
     const appPage = await fetch(`http://127.0.0.1:${port}/any/app/route`);
     assert.equal(appPage.status, 200);
     assert.match(await appPage.text(), /<html/i);

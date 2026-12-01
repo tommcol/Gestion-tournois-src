@@ -12,10 +12,10 @@ function fixture() {
   const teams=categories.flatMap(c=>Array.from({length:30},(_,i)=>({id:c.id+i,categoryId:c.id,name:'Équipe '+c.id+i,players:[]})));
   const pools=categories.flatMap(c=>Array.from({length:6},(_,i)=>({id:c.id+'-p'+i, name:'Poule '+i,teams:teams.filter(t=>t.categoryId===c.id).slice(i*5,i*5+5).map(t=>t.id)})));
   const rounds=[[[1,4],[2,3]],[[0,4],[1,2]],[[0,3],[4,2]],[[0,2],[3,1]],[[0,1],[3,4]]];
-  // Six poules par catégorie ; quatre premières poules puis les deux dernières, sans chevauchement.
+  // Cinq poules en parallèle sur dix terrains ; les deux dernières sur quatre terrains.
   const matches=[];
   for(let block=0;block<3;block++) for(let round=0;round<5;round++) {
-    const group=pools.slice(block*4,block*4+4);
+    const group=pools.slice(block*5,block*5+5);
     group.forEach((pool,index)=>rounds[round].forEach(([a,b],n)=>matches.push({
       id:'m'+matches.length,poolId:pool.id,team1Id:pool.teams[a],team2Id:pool.teams[b],court:index*2+n+1,
       sessionNumber:block*5+round+1,round:'Pool',status:'pending',score1:null,score2:null
@@ -29,7 +29,7 @@ function fixture() {
 test('journée accélérée : 60 équipes, 120 matchs, 2400 scores live, reprise à chaque session',t=>{
   const room=RoomEngine.create(fixture());
   let replica=structuredClone(room.record.state);
-  let liveCount=0, duplicateCount=0, bytes=0, peakHeap=process.memoryUsage().heapUsed;
+  let liveCount=0, duplicateCount=0, bytes=0, maxCourts=0, peakHeap=process.memoryUsage().heapUsed;
   const start=performance.now(), initialHeap=peakHeap;
   const admin={role:'admin'};
   const apply=result=>{
@@ -42,6 +42,7 @@ test('journée accélérée : 60 équipes, 120 matchs, 2400 scores live, reprise
   for(let session=1;session<=15;session++){
     const current=room.record.state.matches.filter(m=>m.sessionNumber===session);
     assert.equal(new Set(current.map(m=>m.court)).size,current.length);
+    maxCourts=Math.max(maxCourts,current.length);
     assert.equal(new Set(current.flatMap(m=>[m.team1Id,m.team2Id])).size,current.length*2);
     for(const m of current){
       const principal={role:'court',court:m.court};
@@ -62,7 +63,7 @@ test('journée accélérée : 60 équipes, 120 matchs, 2400 scores live, reprise
     peakHeap=Math.max(peakHeap,process.memoryUsage().heapUsed);
   }
   assert.equal(replica.matches.filter(m=>m.status==='finished').length,120);
-  assert.equal(liveCount,2400);assert.equal(duplicateCount,0);
+  assert.equal(liveCount,2400);assert.equal(duplicateCount,0);assert.equal(maxCourts,10);
   assert.ok(Object.values(replica.standings).flat().every(s=>s.played===4));
   t.diagnostic(JSON.stringify({scenario:'journee acceleree',matches:120,teams:60,courts:10,sessions:15,liveCount,duplicateCount,patchBytes:bytes,elapsedMs:Math.round(performance.now()-start),initialHeapMiB:Math.round(initialHeap/1048576),peakSampledHeapMiB:Math.round(peakHeap/1048576),finalHeapMiB:Math.round(process.memoryUsage().heapUsed/1048576)}));
 });

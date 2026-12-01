@@ -43,3 +43,12 @@ Les simulations utilisent quatre terrains et des poules de cinq. Dans les scéna
 | Jeunes, essai de marge | 30 + 30 | 120 | 30 | 0 |
 
 Les matchs de la répétition navigateur ont été joués sur un scénario distinct de quatre équipes. Aucun tournoi réel n’a été modifié.
+
+
+## Consolidation du 1er décembre 2026
+
+- `f3798d0` et `c25ab14` : blocage de la génération automatique des tableaux incomplets, validation des appariements manuels ; compilation Windows et scénarios CI réussis sur ces révisions.
+- `5f33c72` et `3fb62df` : régie compacte, mises à jour ciblées des terrains et du chronomètre, console des finales et suivi de la copie locale.
+- `b811e51` : état des sauvegardes et archives du serveur local, suppression des rediffusions live identiques. La [CI Windows](https://github.com/tommcol/Gestion-tournois-src/actions/runs/46691634714) compile avec succès, 93 tests réussis sur 94. L'unique échec est une sérialisation circulaire dans le test React, corrigée dans `280a65c`. L'indicateur d'archive reste limité à la durée de vie du serveur local ; il ne certifie pas les archives Cloudflare.
+- `280a65c` et suite : contrôle d'identité du serveur au démarrage Electron, compilation Vite automatique si le dossier dist manque au lancement des tests, test de journée accélérée avec 60 équipes, 120 matchs, 15 sessions, jusqu'à dix terrains actifs, 2 400 scores live et autant de doublons. Les mesures de mémoire et de trafic sont écrites dans les diagnostics CI. Elles ne constituent pas encore une mesure de huit heures sur un PC physique ni du démarrage du portable Windows.
+- Les changements récents sont dans la PR nº 2, pas dans main. La validation graphique et les essais physiques restent nécessaires.
