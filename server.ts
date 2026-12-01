@@ -96,7 +96,7 @@ async function startServer() {
     app.use('/uploads', express.static(UPLOADS_DIR, { maxAge: '1y', immutable: true }));
 
     app.get('/health', (_req, res) => {
-        res.json({ ok: true });
+        res.json({ ok: true, ...(process.env.TOURNAMENT_INSTANCE_ID ? {instanceId:process.env.TOURNAMENT_INSTANCE_ID} : {}) });
     });
 
     app.post('/save', async (req, res) => {

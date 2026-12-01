@@ -115,10 +115,10 @@ test('régie : un score live ne redessine pas les autres terrains ni les résult
     const untouched = cards()[1].props;
     act(() => { liveScoresChannel.receive({court:1, matchId:'m0', team1Name:'A', team2Name:'B', score1:15, score2:9}); });
     assert.equal(cards()[1].props,untouched);
-    assert.match(JSON.stringify(cards()[0].findAllByType('p').map(p=>p.children)),/15 : 9/);
+    assert.match(cards()[0].findAllByType('p').map(p=>p.children.filter(child=>typeof child==='string').join('')).join(' '),/15 : 9/);
     assert.equal(state.matches[0].score1,null);
     act(() => { liveScoresChannel.receive({court:1, matchId:'ancien-match', team1Name:'A', team2Name:'B', score1:21, score2:20}); });
-    assert.doesNotMatch(JSON.stringify(cards()[0].findAllByType('p').map(p=>p.children)),/21 : 20/);
+    assert.doesNotMatch(cards()[0].findAllByType('p').map(p=>p.children.filter(child=>typeof child==='string').join('')).join(' '),/21 : 20/);
   } finally { if(view) act(()=>view.unmount()); liveScoresChannel.clear(); }
 });
 
@@ -134,10 +134,10 @@ test('régie finales : le score live reste lié au match et à la catégorie act
     assert.equal(cards().length,10);
     const untouched=cards()[1].props;
     act(()=>{liveScoresChannel.receive({court:1,categoryId:'c',matchId:'semi',team1Name:'A',team2Name:'B',score1:7,score2:4});});
-    assert.match(JSON.stringify(cards()[0].findAllByType('p').map(p=>p.children)),/7 : 4/);
+    assert.match(cards()[0].findAllByType('p').map(p=>p.children.filter(child=>typeof child==='string').join('')).join(' '),/7 : 4/);
     assert.equal(cards()[1].props,untouched);
     assert.equal(state.finalMatches.c[0].score1,null);
     act(()=>{liveScoresChannel.receive({court:1,categoryId:'other',matchId:'semi',team1Name:'A',team2Name:'B',score1:9,score2:8});});
-    assert.doesNotMatch(JSON.stringify(cards()[0].findAllByType('p').map(p=>p.children)),/9 : 8/);
+    assert.doesNotMatch(cards()[0].findAllByType('p').map(p=>p.children.filter(child=>typeof child==='string').join('')).join(' '),/9 : 8/);
   } finally { if(view) act(()=>view.unmount()); liveScoresChannel.clear(); }
 });
