@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEmptyPairings, generateBracket, updateWinnerInFinals, generateAutoPairings, FinalBracketError } from '../utils/finalPhaseLogic.ts';
 import { finalPhaseReducer } from '../context/reducers/finalPhaseReducer.ts';
+import { sessionReducer } from '../context/reducers/sessionReducer.ts';
 
 test('un tableau automatique à 4 équipes contient les demi-finales, la finale et la petite finale', () => {
   const bracket = generateBracket(createEmptyPairings(4, 'cat-a'), 'cat-a');
@@ -71,4 +72,13 @@ test('la création manuelle reste vierge, mais la validation exige des rencontre
   assert.throws(() => finalPhaseReducer(blank, {type:'UPDATE_MANUAL_PAIRINGS', payload:{categoryId:'cat-a', matches}}), FinalBracketError);
   const duplicates = matches.map((m,i) => ({...m, team1Id:'same', team2Id:'t'+i}));
   assert.throws(() => finalPhaseReducer(blank, {type:'UPDATE_MANUAL_PAIRINGS', payload:{categoryId:'cat-a', matches:duplicates}}), FinalBracketError);
+});
+
+test('un brouillon manuel abandonné ne permet pas de lancer les finales', () => {
+  const opening=createEmptyPairings(4,'cat-a');
+  const state={finalMatches:{'cat-a':opening},isFinalPhase:false,numberOfCourts:2,categories:[]};
+  assert.throws(()=>sessionReducer(state,{type:'START_FINAL_PHASE'}),FinalBracketError);
+  const completed=opening.map((m,i)=>({...m,team1Id:'t'+(2*i),team2Id:'t'+(2*i+1)}));
+  const ready={...state,finalMatches:{'cat-a':generateBracket(completed,'cat-a')}};
+  assert.equal(sessionReducer(ready,{type:'START_FINAL_PHASE'}).isFinalPhase,true);
 });

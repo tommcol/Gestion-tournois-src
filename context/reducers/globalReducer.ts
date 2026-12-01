@@ -137,11 +137,6 @@ export const globalReducer = (state: TournamentState, action: TournamentAction):
         ...state,
         playlist: action.payload
       };
-    case 'START_TOURNAMENT':
-      return {
-        ...state,
-        isTournamentStarted: true
-      };
     default:
       return state;
   }

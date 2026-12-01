@@ -18,6 +18,19 @@ export function finalOpeningIssue(matches: FinalMatch[], totalTeams: number): st
 }
 
 
+// Les places issues des tours précédents peuvent rester vides ; pas celles du premier tour.
+export function finalPhaseLaunchIssue(byCategory: Record<string, FinalMatch[]>): string | null {
+    const groups = Object.values(byCategory).filter(matches => matches.length > 0);
+    if (!groups.length) return 'Générez au moins un tableau final complet.';
+    for (const matches of groups) {
+        const opening = matches.filter(m => !m.sourceMatch1 && !m.sourceMatch2);
+        if (!opening.length || opening.some(m => !m.team1Id || !m.team2Id || m.team1Id === m.team2Id)) {
+            return 'Le premier tour d’un tableau final est incomplet. Terminez les appariements avant de lancer les finales.';
+        }
+    }
+    return null;
+}
+
 export const createEmptyPairings = (totalTeams: number, categoryId: string): FinalMatch[] => {
     const matches: FinalMatch[] = [];
     const rounds: { [key: number]: 'semiFinal' | 'quarterFinal' | 'roundOf16' | 'roundOf32' } = { 4: 'semiFinal', 8: 'quarterFinal', 16: 'roundOf16', 32: 'roundOf32' };

@@ -2,6 +2,7 @@
 import { TournamentState, TournamentAction } from '../../types';
 import { calculateAllStandings } from '../../utils/standingsLogic';
 import { scheduleFinalMatches } from '../../utils/scheduleLogic';
+import { finalPhaseLaunchIssue, FinalBracketError } from '../../utils/finalPhaseLogic';
 
 export const sessionReducer = (state: TournamentState, action: TournamentAction): TournamentState => {
   switch (action.type) {
@@ -45,6 +46,10 @@ export const sessionReducer = (state: TournamentState, action: TournamentAction)
       };
     }
     case 'START_FINAL_PHASE': {
+      if (!state.isFinalPhase) {
+        const issue = finalPhaseLaunchIssue(state.finalMatches);
+        if (issue) throw new FinalBracketError(issue);
+      }
       const scheduledFinalMatches = scheduleFinalMatches(state.finalMatches, state.numberOfCourts, state.categories);
       
       return {

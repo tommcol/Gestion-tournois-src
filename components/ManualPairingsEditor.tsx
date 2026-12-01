@@ -81,8 +81,10 @@ const ManualPairingsEditor: React.FC<ManualPairingsEditorProps> = ({ categoryId,
     const pairingIssue = finalOpeningIssue(pairings, pairings.length * 2);
     const handleSaveChanges = () => {
         if (pairingIssue) { window.alert(pairingIssue); return; }
-        dispatch({ type: 'UPDATE_MANUAL_PAIRINGS', payload: { categoryId, matches: pairings } });
-        onSave();
+        dispatch({ type: 'UPDATE_MANUAL_PAIRINGS', payload: { categoryId, matches: pairings } }, reply => {
+            if (reply.status === 'received') onSave();
+            else window.alert(reply.error || 'Les appariements n’ont pas été enregistrés.');
+        });
     };
 
     return (

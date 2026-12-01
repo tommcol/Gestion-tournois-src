@@ -9,6 +9,7 @@ import ManualPairingsEditor from './ManualPairingsEditor';
 import SpeakerAnnouncements from './SpeakerAnnouncements';
 import FinalsEndEstimate from './FinalsEndEstimate';
 import FinalsDesk from './FinalsDesk';
+import { finalPhaseLaunchIssue } from '../utils/finalPhaseLogic';
 import { completeMatch, currentFinalMatches } from '../utils/tournamentFlow';
 import ScoreDialog from './ScoreDialog';
 
@@ -97,6 +98,8 @@ const FinalPhaseManager: React.FC = () => {
 
 
     const handleStartFinalPhase = () => {
+        const issue = finalPhaseLaunchIssue(state.finalMatches);
+        if (issue) { window.alert(issue); return; }
         const concerned = new Set(Object.keys(state.finalMatches));
         const missing = state.matches.filter(m => m.status !== 'finished' && state.teams.some(t => t.id === m.team1Id && concerned.has(t.categoryId)));
         if (missing.length && !window.confirm('Il manque des scores de poule :\n' + missing.map(m => `${state.teams.find(t => t.id === m.team1Id)?.name} / ${state.teams.find(t => t.id === m.team2Id)?.name} (session ${m.sessionNumber})`).join('\n') + '\nLes tableaux déjà créés ne seront pas recalculés. Continuer ?')) return;
