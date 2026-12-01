@@ -4,7 +4,8 @@ import { once } from 'node:events';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { chromium } from 'playwright';
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(new URL('../.visual-tools/package.json', import.meta.url))('playwright');
 import { io } from 'socket.io-client';
 import { initialData } from '../data/initialData.ts';
 import { calculateAllStandings } from '../utils/standingsLogic.ts';
@@ -70,6 +71,11 @@ try{
     await page.waitForFunction(()=>document.querySelector('.schedule-desk [data-court="1"] button')?.getAttribute('aria-pressed')==='true');
     admin.emit('live_score',{court:1,matchId:'m'+courts,team1Name:'A',team2Name:'B',score1:13,score2:7});
     await desk.getByText('13 : 7',{exact:true}).waitFor();
+    // La régie doit retrouver les pastilles et scores live après changement d'onglet.
+    await page.getByRole('button',{name:'Classement',exact:true}).click();
+    await page.getByRole('button',{name:'Calendrier Global',exact:true}).click();
+    await desk.getByText('13 : 7',{exact:true}).waitFor();
+    assert.equal(await desk.getByRole('button',{name:'Terrain 1 prêt',exact:true}).getAttribute('aria-pressed'),'true');
     const large=await inspect(page,'.schedule-desk',courts);
     await page.screenshot({path:path.join(out,'poules-'+courts+'-1920x1080.png')});
     await page.setViewportSize({width:1366,height:768});

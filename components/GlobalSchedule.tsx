@@ -1,9 +1,8 @@
 import { officialName, OfficialRole } from '../utils/officialAssignments';
-import { subscribeCourtReadiness } from '../utils/socketSubscriptions';
 import ScheduleMatchRow, { QuickScore } from './ScheduleMatchRow';
 
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { useOfficialClock, useTournament } from '../context/TournamentContext';
+import { useCourtReadiness, useOfficialClock, useTournament } from '../context/TournamentContext';
 import { completeMatch, remainingSeconds, sessionCanCollapse } from '../utils/tournamentFlow';
 import TVMomentSettings from './TVMomentSettings';
 import TournamentSummary from './TournamentSummary';
@@ -54,14 +53,10 @@ const GlobalSchedule: React.FC = () => {
   const [showDesk, setShowDesk] = useState(true);
   const [expandedSessions, setExpandedSessions] = useState<Record<string, boolean>>({});
   const [editingMatch, setEditingMatch] = useState<Match | null>(null);
-  const [readyCourts, setReadyCourts] = useState<number[]>([]);
+  const [readyCourts, setReadyCourts] = useCourtReadiness();
   const [showTVControls, setShowTVControls] = useState(false);
   const [showAllReadyPopup, setShowAllReadyPopup] = useState(false);
 
-  useEffect(() => {
-      if (!socket) return;
-      return subscribeCourtReadiness(socket, setReadyCourts);
-  }, [socket]);
 
   // A) State for quick scores
   const [quickScores, setQuickScores] = useState<Record<string, { s1: number, s2: number }>>({});
@@ -213,7 +208,7 @@ const GlobalSchedule: React.FC = () => {
     setReadyCourts(previous => isReady ? previous.filter(id => id !== court) : [...previous, court]);
     if (isReady) socket?.emit('court_ready_cancel', { court });
     else socket?.emit('court_ready', { court, matchId: null, manual: true });
-  }, [readyCourts, socket]);
+  }, [readyCourts, socket, setReadyCourts]);
 
   return (
     <div className="global-schedule">

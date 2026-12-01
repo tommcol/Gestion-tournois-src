@@ -1,4 +1,5 @@
 import { liveScoresChannel } from '../services/liveScoresChannel';
+import { subscribeCourtReadiness } from '../utils/socketSubscriptions';
 import type { ServerSaveStatus } from '../utils/serverSaveStatus';
 import { createTournamentStore, TournamentStateScope, useTournamentSelector } from './TournamentStore';
 export { useTournamentSelector, useTournamentFields, useTournamentStateReader, shallowEqual } from './TournamentStore';
@@ -30,6 +31,8 @@ async function loadLocal(): Promise<TournamentState> {
 }
 const critical = (action: TournamentAction) => ['UPDATE_MATCH_SCORE', 'UPDATE_FINAL_MATCH_SCORE', 'SET_STATE', 'NEXT_SESSION', 'PREVIOUS_SESSION', 'CLEAR_DATA', 'RESET_TOURNAMENT'].includes(action.type);
 const ClockContext = createContext<ClockSnapshot | null>(null);
+const CourtReadinessContext = createContext<[number[], React.Dispatch<React.SetStateAction<number[]>>]>([[], () => {}]);
+export const useCourtReadiness = () => useContext(CourtReadinessContext);
 type LocalSaveStatus = 'unknown' | 'pending' | 'saved' | 'error';
 const SaveStatusContext = createContext<{ local: LocalSaveStatus; queued: number; queueError: boolean; server: ServerSaveStatus | null }>({ local: 'unknown', queued: 0, queueError: false, server: null });
 export const useSaveStatus = () => useContext(SaveStatusContext);
@@ -41,6 +44,8 @@ const TournamentContext = createContext<{
 
 export const TournamentProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [store] = useState(() => createTournamentStore(initialData));
+  const [readyCourts, setReadyCourts] = useState<number[]>([]);
+  const readiness = useMemo<[number[], React.Dispatch<React.SetStateAction<number[]>>]>(() => [readyCourts, setReadyCourts], [readyCourts]);
   const [localSave, setLocalSave] = useState<LocalSaveStatus>('unknown');
   const [serverSave, setServerSave] = useState<ServerSaveStatus | null>(null);
   const [queued, setQueued] = useState(0);
@@ -149,8 +154,10 @@ export const TournamentProvider: React.FC<{ children: ReactNode }> = ({ children
     };
     flushQueue.current = sendPending;
     const retry = setInterval(sendPending, 2000);
-    connection.on('connect', () => { liveScoresChannel.clear(); clearTimeout(fallbackTimer); serverReady.current = false; inFlight.current.clear(); window.dispatchEvent(new Event('tournament_music_connected')); });
-    connection.on('disconnect', () => { serverReady.current = false; inFlight.current.clear(); setServerSave(null); setIsPreviewMode(true); });
+    // Conserver les événements reçus même lorsque la régie n'est pas affichée.
+    const stopReadiness = subscribeCourtReadiness(connection, setReadyCourts);
+    connection.on('connect', () => { setReadyCourts([]); liveScoresChannel.clear(); clearTimeout(fallbackTimer); serverReady.current = false; inFlight.current.clear(); window.dispatchEvent(new Event('tournament_music_connected')); });
+    connection.on('disconnect', () => { setReadyCourts([]); serverReady.current = false; inFlight.current.clear(); setServerSave(null); setIsPreviewMode(true); });
     connection.on('server_save_status', (status: ServerSaveStatus) => { if (!isRemote && !disposed) setServerSave(status); });
     connection.on('connect_error', fallback);
     connection.on('server_empty', async () => {
@@ -191,7 +198,7 @@ export const TournamentProvider: React.FC<{ children: ReactNode }> = ({ children
     const flush = () => { void saveRef.current.flush().catch(() => {}); persistQueue(); };
     window.addEventListener('pagehide', flush);
     return () => {
-      disposed = true; clearTimeout(fallbackTimer); clearInterval(retry); flush();
+      disposed = true; clearTimeout(fallbackTimer); clearInterval(retry); stopReadiness(); flush();
       window.removeEventListener('pagehide', flush); connection.disconnect(); setMusicSender(() => {});
     };
   }, [isRemote, remoteView, commit, persistQueue]);
@@ -212,7 +219,7 @@ export const TournamentProvider: React.FC<{ children: ReactNode }> = ({ children
   const value = useMemo(() => ({ dispatch, emitAudioEvent, emitMusicCommand, isLoaded, isPreviewMode, socket }), [dispatch, emitAudioEvent, emitMusicCommand, isLoaded, isPreviewMode, socket]);
   const saveStatus = useMemo(() => ({ local: localSave, queued, queueError, server: serverSave }), [localSave, queued, queueError, serverSave]);
   if (!isLoaded) return <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900"><div className="text-center"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4" /><p className="text-gray-600 dark:text-gray-400">{connectionIssue || 'Chargement des données...'}</p>{connectionIssue && <a href={window.location.origin} className="block mt-4 text-blue-600">Revenir à la configuration</a>}</div></div>;
-  return <TournamentContext.Provider value={value}><TournamentStateScope store={store}><ClockContext.Provider value={clock}><SaveStatusContext.Provider value={saveStatus}>{children}</SaveStatusContext.Provider></ClockContext.Provider></TournamentStateScope></TournamentContext.Provider>;
+  return <TournamentContext.Provider value={value}><TournamentStateScope store={store}><ClockContext.Provider value={clock}><SaveStatusContext.Provider value={saveStatus}><CourtReadinessContext.Provider value={readiness}>{children}</CourtReadinessContext.Provider></SaveStatusContext.Provider></ClockContext.Provider></TournamentStateScope></TournamentContext.Provider>;
 };
 export const useOfficialClock = () => useContext(ClockContext);
 export const useTournamentControls = () => {

@@ -1,8 +1,7 @@
 import { officialName } from '../utils/officialAssignments';
 import { finalMatchStartIssue } from '../utils/finalMatchSafety';
-import { subscribeCourtReadiness } from '../utils/socketSubscriptions';
 import React, { useState, useMemo, useEffect } from 'react';
-import { useTournament } from '../context/TournamentContext';
+import { useCourtReadiness, useTournament } from '../context/TournamentContext';
 import { getAllQualifiedTeams } from '../utils/standingsLogic';
 import { Team, FinalMatch, Standing } from '../types';
 import ManualPairingsEditor from './ManualPairingsEditor';
@@ -33,7 +32,7 @@ const FinalPhaseManager: React.FC = () => {
     const [editingMatch, setEditingMatch] = useState<FinalMatch | null>(null);
     const [isRankingVisible, setIsRankingVisible] = useState(false);
     const [selectedRound, setSelectedRound] = useState<FinalMatch['round'] | null>(null);
-    const [readyCourts, setReadyCourts] = useState<number[]>([]);
+    const [readyCourts] = useCourtReadiness();
     const [showConfig, setShowConfig] = useState(
         !selectedCategoryId || (state.finalMatches[selectedCategoryId] || []).length === 0
     );
@@ -44,10 +43,6 @@ const FinalPhaseManager: React.FC = () => {
         setShowConfig(!hasFinalMatches);
     }, [selectedCategoryId, state.finalMatches]);
 
-    useEffect(() => {
-        if (!socket) return;
-      return subscribeCourtReadiness(socket, setReadyCourts);
-    }, [socket]);
 
     useEffect(() => {
         if (!selectedCategoryId && categories[0]) {

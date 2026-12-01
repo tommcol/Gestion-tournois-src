@@ -260,12 +260,7 @@ async function startServer() {
         const readyCourts = Object.entries(courtReadyStatus)
             .filter(([, ready]) => ready)
             .map(([court]) => parseInt(court));
-        if (readyCourts.length > 0) {
-            socket.emit('court_ready_update', {
-                court: -1, // signal initial
-                readyCourts
-            });
-        }
+        socket.emit('court_ready_update', { court: -1, readyCourts });
 
         socket.on('state_request', () => {
             if (tournamentState) socket.emit('state_update', tournamentState, { revision });
