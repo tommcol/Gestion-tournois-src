@@ -1,3 +1,4 @@
+import TVWelcome from './TVWelcome';
 import { tvMoment, tvSettings, tvSessions } from '../utils/tournamentFlow';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
@@ -213,9 +214,9 @@ const TVDisplay: React.FC = () => {
         let timer: ReturnType<typeof setTimeout>;
 
         const getNextMode = (currentMode: string) => {
-            // Si le tournoi n'est pas démarré, on reste UNIQUEMENT sur les sponsors
+            // Avant le tournoi, alterner accueil et partenaires.
             if (!isTournamentStarted) {
-                return hasSponsors ? 'sponsor' : 'matches';
+                return hasSponsors && currentMode !== 'sponsor' ? 'sponsor' : 'matches';
             }
 
             // Si on vient d'un mode principal et qu'on a des sponsors, on montre UN sponsor
@@ -246,7 +247,7 @@ const TVDisplay: React.FC = () => {
 
         const cycle = () => {
             // 1. Gérer les sous-pages d'abord
-            if (viewMode === 'matches' && pageIndex < matchesPagesCount - 1) {
+            if (isTournamentStarted && viewMode === 'matches' && pageIndex < matchesPagesCount - 1) {
                 setPageIndex(prev => prev + 1);
             } else if (viewMode === 'results' && pageIndex < resultsPagesCount - 1) {
                 setPageIndex(prev => prev + 1);
@@ -271,16 +272,17 @@ const TVDisplay: React.FC = () => {
 
         timer = setTimeout(cycle, currentDurationMs);
         return () => { if (timer) clearTimeout(timer); };
-    }, [viewMode, pageIndex, sponsorIndex, hasMatches, hasResults, hasStandings, hasSponsors, currentDurationMs, matchesPagesCount, resultsPagesCount, standingsPagesCount, sponsors.length]);
+    }, [isTournamentStarted, viewMode, pageIndex, sponsorIndex, hasMatches, hasResults, hasStandings, hasSponsors, currentDurationMs, matchesPagesCount, resultsPagesCount, standingsPagesCount, sponsors.length]);
 
     // Une case décochée ne doit pas laisser un écran vide jusqu'au prochain cycle.
     useEffect(() => {
         const available = { matches: hasMatches, results: hasResults, standings: hasStandings, sponsor: hasSponsors };
+        if (!isTournamentStarted) return;
         if (!available[viewMode]) {
             const next = hasMatches ? 'matches' : hasResults ? 'results' : hasStandings ? 'standings' : 'sponsor';
             setViewMode(next); setPageIndex(0);
         }
-    }, [hasMatches, hasResults, hasStandings, hasSponsors, viewMode]);
+    }, [hasMatches, hasResults, hasStandings, hasSponsors, viewMode, isTournamentStarted]);
 
     // Reset to matches view when session changes
     useEffect(() => {
@@ -292,8 +294,9 @@ const TVDisplay: React.FC = () => {
 
     const getTeam = useCallback((teamId: string) => teams.find(t => t.id === teamId), [teams]);
 
-    const showReferee = true;
-    const showScorer = true;
+    const visible = displayMatches.slice(pageIndex * MATCHES_PER_PAGE, (pageIndex + 1) * MATCHES_PER_PAGE);
+    const showReferee = visible.some(m => !!m.refereeId);
+    const showScorer = visible.some(m => !!m.scorerId);
 
     const [scale, setScale] = useState(1);
 
@@ -336,7 +339,7 @@ const TVDisplay: React.FC = () => {
         );
     }
 
-    if (!hasMatches && !hasResults && !hasStandings && !hasSponsors) {
+    if (isTournamentStarted && !hasMatches && !hasResults && !hasStandings && !hasSponsors) {
          return (
             <div className="w-screen h-screen bg-gray-900 text-white flex items-center justify-center">
                 <div className="text-center max-w-2xl p-8 bg-gray-800 rounded-lg shadow-xl">
@@ -360,8 +363,10 @@ const TVDisplay: React.FC = () => {
             >
                 {/* ZONE PRINCIPALE (HAUT) */}
                 <main className="flex-1 overflow-hidden relative">
-                    <div className="w-full h-full">
-                            {viewMode === 'matches' && hasMatches ? (
+                    <div className="w-full h-full arena-stage" data-scene={viewMode}>
+                            {!isTournamentStarted && (viewMode !== 'sponsor' || !hasSponsors) ? (
+                                <TVWelcome state={state} />
+                            ) : viewMode === 'matches' && hasMatches ? (
                                 <div className="p-8 h-full">
                                     {isFinalPhase ? (
                                         <TVBracket
@@ -375,9 +380,10 @@ const TVDisplay: React.FC = () => {
                                             matches={displayMatches}
                                             teams={teams}
                                             categories={categories}
-                                            sessionNumber={isCurrentSessionLaunched ? currentSession + 1 : currentSession}
+                                            sessionNumber={sessions.next}
                                             getTeam={getTeam}
                                             page={pageIndex}
+                                            officials={state.officials}
                                             showReferee={showReferee}
                                             showScorer={showScorer}
                                         />
@@ -417,20 +423,6 @@ const TVDisplay: React.FC = () => {
                             )}
                     </div>
 
-                    {/* OVERLAY POUR TOURNOI NON DÉMARRÉ */}
-                    {!isTournamentStarted && viewMode !== 'sponsor' && (
-                        <div className="absolute inset-0 bg-slate-900/80 backdrop-blur-xl flex items-center justify-center z-50 p-16">
-                            <div className="text-center bg-slate-800/50 p-16 rounded-3xl border border-white/10 shadow-2xl">
-                                <h1 className="text-7xl font-black mb-6 tracking-tighter uppercase italic text-blue-500 leading-none">
-                                    {state.tournamentName || "Tournoi Pro"}
-                                </h1>
-                                <div className="h-1 bg-gradient-to-r from-transparent via-blue-500 to-transparent w-full mb-8"></div>
-                                <p className="text-3xl text-slate-300 font-medium tracking-wide">Le tournoi n'a pas encore commencé</p>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* ICÔNE SON - Overlay haut droite */}
                     <div className="absolute top-4 right-4 z-50">
                         <button
                             onClick={toggleMute}
@@ -465,7 +457,7 @@ const TVDisplay: React.FC = () => {
 
                             {/* Phrase partenaire */}
                             <div className="text-4xl text-slate-400 font-semibold mb-10 text-center">
-                                Avec notre partenaire
+                                {sponsors.length ? 'Avec notre partenaire' : 'À vos terrains !'}
                             </div>
 
                             {/* Logo sponsor aléatoire */}
@@ -482,7 +474,7 @@ const TVDisplay: React.FC = () => {
                             {/* Si pas de sponsor */}
                             {sponsors.length === 0 && (
                                 <div className="text-5xl text-blue-400 font-black">
-                                    S.R.C Basket 🏀
+                                    {state.tournamentName}
                                 </div>
                             )}
                         </div>
@@ -522,7 +514,7 @@ const TVDisplay: React.FC = () => {
                                     </div>
                                 </>
                             )}
-                            <div className="text-[9px] text-slate-600 font-bold tracking-widest uppercase mt-1">V 2.5</div>
+                            <div className="text-[9px] text-slate-600 font-bold tracking-widest uppercase mt-1">BASKET</div>
                         </div>
                     </div>
                 </footer>

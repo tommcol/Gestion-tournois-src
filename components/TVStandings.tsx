@@ -170,11 +170,11 @@ const TVStandings: React.FC<TVStandingsProps> = ({ isFinal, pageIndex, setPageIn
     const renderStandingsTable = (poolStandings: Standing[], startIndex = 0) => <TVStandingTable poolStandings={poolStandings} startIndex={startIndex} fontSize={fontSize} rowPadding={rowPadding} getTeamName={getTeamName} />;
 
     return (
-        <div className="h-full flex flex-col overflow-hidden bg-gray-950/40 px-6 py-4">
-            <div className="flex items-center justify-between mb-4 flex-shrink-0">
+        <div className="arena-board h-full flex flex-col overflow-hidden bg-gray-950/40 px-6 py-4">
+            <div className="h-20 flex items-center justify-between mb-4 flex-shrink-0 border-b-4 border-blue-600 italic">
                 <div className="flex items-center gap-3">
                     <div
-                        className="w-4 h-8 rounded-full"
+                        className="hidden"
                         style={{ backgroundColor: currentCategory.color }}
                     ></div>
                     <h2 className="text-3xl md:text-4xl font-black text-white uppercase tracking-tighter">

@@ -1,5 +1,6 @@
+import { finalScoreIssue } from '../utils/finalMatchSafety';
 import React, { useState } from 'react';
-import { useTournamentControls } from '../context/TournamentContext';
+import { useTournamentStateReader, useTournamentControls } from '../context/TournamentContext';
 import { Match, FinalMatch } from '../types';
 
 interface ScoreDialogProps {
@@ -23,6 +24,15 @@ const ScoreDialog: React.FC<ScoreDialogProps> = ({
   team1WomenCount,
   team2WomenCount
 }) => {
+  const readState = useTournamentStateReader();
+  const blocked = (winner: string | null) => {
+    const current = readState();
+    const target = current.finalMatches[categoryId || '']?.find(m => m.id === match.id);
+    const issue = !target || target.team1Id !== match.team1Id || target.team2Id !== match.team2Id
+      ? 'Le tableau a changé. Fermez puis rouvrez le match.' : finalScoreIssue(current, target, winner);
+    if (issue) alert(issue);
+    return !!issue;
+  };
   const { dispatch } = useTournamentControls();
   const [score1, setScore1] = useState<number | ''>(match.score1 ?? '');
   // FIX: Corrected a typo from `==` to `??` for correct state initialization. This prevents a score of 0 from being treated as an empty string.
@@ -53,8 +63,10 @@ const ScoreDialog: React.FC<ScoreDialogProps> = ({
         console.error("CategoryID is required for final match score update.");
         return;
       }
+      if (blocked(+score1 > +score2 ? match.team1Id : match.team2Id)) return;
       dispatch({ type: 'UPDATE_FINAL_MATCH_SCORE', payload: { categoryId, matchId: match.id, score1: +score1, score2: +score2 } });
     } else {
+      if (+score1 === 0 && +score2 === 0 && !window.confirm('Confirmer le match nul 0–0 ?')) return;
       dispatch({ type: 'UPDATE_MATCH_SCORE', payload: { matchId: match.id, score1: +score1, score2: +score2 } });
     }
     
@@ -68,6 +80,7 @@ const ScoreDialog: React.FC<ScoreDialogProps> = ({
     
     if (isFinalMatch) {
       if (!categoryId) return;
+      if (blocked(team === 'team1' ? match.team2Id : match.team1Id)) return;
       dispatch({
         type: 'UPDATE_FINAL_MATCH_SCORE',
         payload: {

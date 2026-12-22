@@ -218,3 +218,81 @@
 .global-session-heading button { margin-bottom: 0; min-height: 44px; letter-spacing: .025em; }
 .global-session-gap > td { height: 14px; padding: 0; background: #e2e8f0; }
 .dark .global-session-gap > td { background: #0f172a; }
+
+/* Régie : garder les deux scores et la validation dans la largeur du tableau. */
+.app-vestiaire > header { border-bottom: 4px solid var(--ui-accent); }
+.app-vestiaire main { background-image:linear-gradient(155deg,var(--ui-accent-soft),transparent 420px); }
+.app-vestiaire nav button { transition:background-color .18s, transform .18s; }
+.app-vestiaire nav button:hover { transform:translateX(3px); }
+.schedule-board { table-layout:fixed; min-width:730px; }
+.schedule-board th:nth-child(1) { width:7%; }
+.schedule-board th:nth-child(4),.schedule-board th:nth-child(5) { width:8%; }
+.schedule-board th:last-child { width:354px; }
+.schedule-board :is(th,td):not([colspan]) { padding:8px 5px; overflow-wrap:anywhere; }
+.schedule-board tbody tr:not([class*="global-session"]):hover { background:var(--ui-accent-soft); }
+.schedule-board td:last-child .gap-3 { gap:5px; }
+.schedule-board td:last-child .w-10 { width:33px; height:36px; }
+.schedule-board td:last-child .w-12 { width:36px; font-size:22px; }
+.schedule-board td:last-child .ml-4 { padding:10px 8px; margin:0; gap:3px; }
+.schedule-board td:last-child .text-gray-400 { color:var(--ui-muted)!important; }
+@media(max-width:1450px) {
+  .app-vestiaire main { padding:14px; min-width:0; }
+  .app-vestiaire aside { width:224px; padding-inline:10px; }
+  .schedule-board th { font-size:10px; }
+  .schedule-board td:not([colspan]) { font-size:12px; }
+}
+@media(max-width:1150px) {
+  .schedule-board th:last-child { width:246px; }
+  .schedule-board td:last-child .gap-3 { flex-wrap:wrap; justify-content:center; max-width:235px; }
+  .schedule-board td:last-child .w-10 { width:30px; }
+  .schedule-board td:last-child .w-12 { width:30px; }
+  .schedule-board td:last-child .ml-4 { width:100%; justify-content:center; }
+}
+
+/* Habillage TV, canevas virtuel de 1920 × 1080. */
+.arena-welcome { background:radial-gradient(ellipse at 70% 50%,var(--ui-accent-soft),transparent 65%),var(--ui-bg); color:var(--ui-text); height:100%; display:flex; align-items:center; }
+.arena-welcome svg { position:absolute; inset:0; width:100%; height:100%; }
+.arena-copy { position:relative; margin-left:112px; width:1000px; }
+.arena-copy strong { display:inline-block; padding:12px 26px; font-size:29px; text-transform:uppercase; letter-spacing:.12em; font-weight:900; background:#ffb345; color:#14213a; transform:skew(-8deg); }
+.arena-copy h1 { margin:40px 0 52px; text-transform:uppercase; font-style:italic; font-weight:950; line-height:1; letter-spacing:-.045em; overflow-wrap:anywhere; text-wrap:balance; }
+.arena-copy > div { display:flex; gap:50px; }
+.arena-copy span { display:flex; align-items:baseline; gap:12px; font-size:30px; font-weight:700; }
+.arena-copy b { font-size:62px; color:var(--ui-accent-ink); font-weight:950; }
+.arena-copy p { margin-top:35px; font-size:35px; font-weight:600; }
+.appearance-tv .tv-canvas { background:linear-gradient(115deg,transparent 58%,var(--ui-accent-soft) 58% 72%,transparent 72% 74%,var(--ui-accent-soft) 74%),var(--ui-bg)!important; }
+.appearance-tv .arena-stage .arena-board { background:transparent!important; }
+.arena-board > .h-20 { position:relative; padding-left:34px; margin-bottom:16px; }
+.arena-board > .h-20::before { content:""; position:absolute; left:5px; width:15px; height:47px; background:#ff9c36; transform:skew(-12deg); }
+.arena-board h1 { font-style:italic; }
+.appearance-tv .arena-board .arena-row { border-radius:20px; box-shadow:0 6px 12px #06183822; background:linear-gradient(110deg,var(--ui-panel),var(--ui-panel-alt))!important; }
+.appearance-tv .arena-board .arena-row > div:first-child { background:var(--ui-accent)!important; color:var(--ui-accent-text)!important; font-style:italic; font-variant-numeric:tabular-nums; }
+.arena-champion { display:flex; align-items:center; justify-content:center; gap:36px; color:#231a0d; background:linear-gradient(108deg,#ff9d30,#ffe791 55%,#ffb13c); padding:14px 36px; margin:0 0 18px; border-radius:16px; font-style:italic; font-size:48px; font-weight:950; }
+.arena-champion span { font-size:32px; text-transform:uppercase; white-space:nowrap; }
+.arena-champion strong { text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
+.appearance-tv[data-color-mode="light"] .arena-stage .text-yellow-400 { color:#895200!important; }
+.arena-stage table tbody tr:nth-child(odd) { background:var(--ui-accent-soft); }
+.appearance-tv .tv-canvas footer { border-top:4px solid var(--ui-accent)!important; }
+@media(prefers-reduced-motion:no-preference) {
+ .arena-ball { animation:arena-spin 14s ease-in-out infinite alternate; }
+ .arena-copy,.arena-board h1,.arena-champion,.arena-row { animation:arena-enter .42s ease-out backwards; }
+ .arena-row:nth-child(2) { animation-delay:.06s; }
+ .arena-row:nth-child(3) { animation-delay:.12s; }
+ .arena-row:nth-child(4) { animation-delay:.18s; }
+ .arena-champion { animation-duration:.65s; }
+}
+@keyframes arena-spin { from { transform:rotate(-32deg); } to { transform:rotate(18deg); } }
+@keyframes arena-enter { from { opacity:0; transform:translateY(17px); } to { opacity:1; transform:none; } }
+.schedule-board td:last-child { white-space:nowrap; overflow-wrap:normal; }
+.schedule-board td:last-child .gap-1 { gap:2px; }
+.session-controls button { white-space:nowrap; }
+.arena-duel { flex:1; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) 98px minmax(0,1fr); align-items:center; text-align:center; gap:12px; }
+.arena-duel > div:first-child { text-align:right; }
+.arena-duel > div:nth-child(3) { text-align:left; }
+.appearance-tv .arena-duel > div:nth-child(2) { border-radius:50%; padding:12px 0; background:#ffb345; color:#15213a!important; transform:rotate(-8deg); font-style:italic; }
+.arena-duel > span { grid-column:1/-1; font-weight:700; font-size:26px; letter-spacing:.04em; color:var(--ui-muted); }
+.arena-copy h1 { display:-webkit-box; -webkit-line-clamp:5; -webkit-box-orient:vertical; overflow:hidden; }
+.session-controls > div:last-child { flex-wrap:wrap; }
+@media(max-width:1150px) {
+  .session-controls button { white-space:normal; padding-inline:8px; }
+  .session-controls > div:last-child { font-size:14px; }
+}

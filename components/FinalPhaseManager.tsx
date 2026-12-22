@@ -1,5 +1,5 @@
 import { officialName } from '../utils/officialAssignments';
-import { finalMatchStartIssue } from '../utils/finalMatchSafety';
+import { pendingPoolScores, finalMatchStartIssue } from '../utils/finalMatchSafety';
 import { subscribeCourtReadiness } from '../utils/socketSubscriptions';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useTournament } from '../context/TournamentContext';
@@ -93,9 +93,9 @@ const FinalPhaseManager: React.FC = () => {
 
 
     const handleStartFinalPhase = () => {
-        const concerned = new Set(Object.keys(state.finalMatches));
-        const missing = state.matches.filter(m => m.status !== 'finished' && state.teams.some(t => t.id === m.team1Id && concerned.has(t.categoryId)));
-        if (missing.length && !window.confirm('Il manque des scores de poule :\n' + missing.map(m => `${state.teams.find(t => t.id === m.team1Id)?.name} / ${state.teams.find(t => t.id === m.team2Id)?.name} (session ${m.sessionNumber})`).join('\n') + '\nLes tableaux déjà créés ne seront pas recalculés. Continuer ?')) return;
+        if (Object.keys(state.finalMatches).some(id => pendingPoolScores(state,id))) {
+            return alert('Terminez les poules des catégories concernées avant de lancer les finales.');
+        }
         if (window.confirm("Voulez-vous lancer l'affichage TV des phases finales ? Les écrans TV basculeront sur les nouveaux matchs.")) {
             dispatch({ type: 'START_FINAL_PHASE' });
         }
@@ -220,7 +220,9 @@ const FinalPhaseManager: React.FC = () => {
         return `${n}ème`;
     }
 
+    const remaining = pendingPoolScores(state, selectedCategoryId);
     const handleGenerate = () => {
+        if (remaining) return alert('Terminez les poules de cette catégorie avant de générer son tableau.');
         if (qualifiedTeams.length < 2) {
             alert(`Pas assez d'équipes qualifiées pour générer un tableau.`);
             return;
@@ -711,6 +713,8 @@ const FinalPhaseManager: React.FC = () => {
                                                                 </div>
                                                                 <button
                                                                     onClick={() => {
+                                                                        if (pendingPoolScores(state, match.category.id)) return alert('Il reste des scores de poule dans cette catégorie.');
+                                                                        if (qs.s1 === qs.s2) return alert('Il faut un vainqueur en phase finale.');
                                                                         dispatch({
                                                                             type: 'UPDATE_FINAL_MATCH_SCORE',
                                                                             payload: { categoryId: match.category.id, matchId: match.id, score1: qs.s1, score2: qs.s2 }
@@ -918,7 +922,8 @@ const FinalPhaseManager: React.FC = () => {
                 )}
 
                 <div className="flex justify-end gap-2 pt-4 border-t border-gray-200 dark:border-gray-700">
-                    <button onClick={handleGenerate} className="bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700">Générer</button>
+                    {remaining > 0 && <p role="status" className="font-bold">Encore {remaining} match(s) de poule à valider dans cette catégorie. Vous pouvez déjà régler le format.</p>}
+                    <button disabled={remaining > 0} style={{opacity: remaining ? .5 : 1}} onClick={handleGenerate} className="bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700">Générer</button>
                     <button onClick={handleDelete} className="bg-red-600 text-white py-2 px-4 rounded-md hover:bg-red-700">Supprimer la Phase Finale</button>
                 </div>
             </div>
@@ -962,7 +967,7 @@ const FinalPhaseManager: React.FC = () => {
                     team2Name={team2.name}
                     onClose={() => setEditingMatch(null)}
                     isFinalMatch={true}
-                    categoryId={selectedCategoryId}
+                    categoryId={editingMatch.categoryId}
                     team1WomenCount={team1.womenCount}
                     team2WomenCount={team2.womenCount}
                 />

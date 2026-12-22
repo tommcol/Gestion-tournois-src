@@ -9,11 +9,12 @@ interface NextSessionMatchesProps {
     sessionNumber: number;
     getTeam: (teamId: string) => Team | undefined;
     page: number;
+    officials?: import('../types').Official[];
     showReferee: boolean;
     showScorer: boolean;
 }
 
-const NextSessionMatches: React.FC<NextSessionMatchesProps> = ({ matches, teams, categories, sessionNumber, getTeam, page, showReferee, showScorer }) => {
+const NextSessionMatches: React.FC<NextSessionMatchesProps> = ({ matches, officials = [], teams, categories, sessionNumber, getTeam, page, showReferee, showScorer }) => {
     const MATCHES_PER_PAGE = 4;
     const totalPages = Math.ceil(matches.length / MATCHES_PER_PAGE);
 
@@ -37,6 +38,9 @@ const NextSessionMatches: React.FC<NextSessionMatchesProps> = ({ matches, teams,
     }, [teams, categories]);
     
     const renderOfficial = (playerId: string | null | undefined) => {
+        if (!playerId) return '—';
+        const volunteer = officials.find(o => o.id === playerId);
+        if (volunteer) return [volunteer.firstName,volunteer.lastName].join(' ');
         // Si un joueur réel est assigné
         if (playerId && playerId !== 'Staff' && playerId !== '') {
             const info = playerInfoMap.get(playerId);
@@ -69,7 +73,7 @@ const NextSessionMatches: React.FC<NextSessionMatchesProps> = ({ matches, teams,
     const matchColWidth = columnsVisibleCount === 2 ? 'w-[38%]' : columnsVisibleCount === 1 ? 'w-[63%]' : 'w-[88%]';
     
     return (
-        <div className="h-full flex flex-col overflow-hidden bg-gray-950/40 px-6 py-4">
+        <div className="arena-board h-full flex flex-col overflow-hidden bg-gray-950/40 px-6 py-4">
             {/* Header - Fixed Height 80px */}
             <div className="h-20 flex items-center justify-between border-b-4 border-blue-600 mb-2 shrink-0">
                 <h1 className="text-5xl font-black uppercase tracking-tighter text-white">
@@ -102,7 +106,7 @@ const NextSessionMatches: React.FC<NextSessionMatchesProps> = ({ matches, teams,
                     const category = team1 ? categories.find(c => c.id === team1.categoryId) : null;
                     
                     return (
-                        <div key={match.id} className="bg-gray-800/40 backdrop-blur-md rounded-2xl overflow-hidden shadow-2xl border border-gray-700/50 flex items-stretch min-h-0">
+                        <div key={match.id} className="arena-row bg-gray-800/40 backdrop-blur-md rounded-2xl overflow-hidden shadow-2xl border border-gray-700/50 flex items-stretch min-h-0">
                             {/* Court Number */}
                             <div 
                                 className="w-[12%] flex items-center justify-center font-black text-blue-400 bg-blue-900/10 border-r border-gray-700/50"
@@ -114,7 +118,7 @@ const NextSessionMatches: React.FC<NextSessionMatchesProps> = ({ matches, teams,
                             {/* Match Teams */}
                             <div className={`${matchColWidth} flex items-center px-6 gap-4 overflow-hidden`}>
                                 {category && <div style={{ backgroundColor: category.color }} className="w-2.5 h-[50%] rounded-full flex-shrink-0 shadow-lg shadow-black/50"></div>}
-                                <div className="flex-1 leading-none flex flex-col justify-center overflow-hidden">
+                                <div className={columnsVisibleCount ? "flex-1 leading-none flex flex-col justify-center overflow-hidden" : "arena-duel"}>
                                     <div 
                                         className="font-black text-white uppercase tracking-tight leading-none"
                                         style={{ 
@@ -138,6 +142,7 @@ const NextSessionMatches: React.FC<NextSessionMatchesProps> = ({ matches, teams,
                                     >
                                         {team2?.name || '?'}
                                     </div>
+                                    {!columnsVisibleCount && category && <span>{category.name}</span>}
                                 </div>
                             </div>
 

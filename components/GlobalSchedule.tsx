@@ -55,6 +55,7 @@ const GlobalSchedule: React.FC = () => {
   }, []);
 
   const handleQuickValidate = useCallback((match: Match, qs: QuickScore) => {
+    if (!qs.s1 && !qs.s2 && !window.confirm('Confirmer le match nul 0–0 ? Les deux équipes recevront 2 points.')) return;
     dispatch({ type: 'UPDATE_MATCH_SCORE', payload: { matchId: match.id, score1: qs.s1, score2: qs.s2 } });
     setQuickScores(prev => { 
         const next = { ...prev }; 
@@ -152,9 +153,14 @@ const GlobalSchedule: React.FC = () => {
       return Math.max(0, ...matches.map(m => m.sessionNumber || 0));
   }, [matches]);
 
+  const pendingPrevious = matches.filter(m => m.sessionNumber && m.sessionNumber < currentSessionState && m.status !== 'finished');
+  const currentMatches = matches.filter(m => m.sessionNumber === currentSessionState);
+  const nextCount = matches.filter(m => m.sessionNumber === currentSessionState + 1).length;
+  const uncovered = currentMatches.filter(m => m.status !== 'finished' && (m.refereeId === 'Staff' || m.scorerId === 'Staff'));
+
   // B) HEURE DE FIN ESTIMÉE
   const estimatedEndTime = useMemo(() => {
-    if (!isTournamentStarted || !currentSessionState || !maxSession) return null;
+    if (!isTournamentStarted || !currentSessionState || !maxSession || isPoolStageFinished) return null;
     
     const sessionsRemaining = maxSession - currentSessionState + 1;
     const sessionDurationSeconds = (state.timerDuration || 600) + (state.breakDuration || 60);
@@ -164,7 +170,7 @@ const GlobalSchedule: React.FC = () => {
     const endTime = new Date(now.getTime() + totalSecondsRemaining * 1000);
     
     return endTime.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  }, [currentSessionState, maxSession, state.timerDuration, state.breakDuration, isTournamentStarted]);
+  }, [currentSessionState, maxSession, state.timerDuration, state.breakDuration, isTournamentStarted, isPoolStageFinished]);
 
   const handleFinishPoolStage = () => {
       if (window.confirm("Voulez-vous clôturer la phase de poules ? Le chronomètre sera mis à jour pour les finales, mais l'affichage TV restera sur les classements de poules.")) {
@@ -239,17 +245,22 @@ const GlobalSchedule: React.FC = () => {
        {hasBeenScheduled && (
         <div className="sticky top-0 z-20 bg-gray-50 dark:bg-gray-900 pb-4 pt-2 -mx-4 px-4">
           <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-md border-2 border-blue-500/20">
-            <h3 className="text-lg font-semibold mb-2">Contrôle des Sessions</h3>
-            <div className="flex items-center gap-4 p-3 bg-gray-100 dark:bg-gray-700 rounded-md">
-              <div className="flex-grow flex items-center gap-6">
-                <div>
-                  Session en cours: <span className="font-bold text-xl">{currentSessionState}</span> / {maxSession}
-                </div>
+            <div className="flex flex-wrap items-center gap-3 mb-2 text-sm" aria-live="polite">
+              <h3 className="text-lg font-bold">Session {currentSessionState} / {maxSession}</h3>
+              <span>{currentMatches.filter(m => m.status === 'finished').length} / {currentMatches.length} scores validés</span>
+              {nextCount > 0 && <span>À suivre · {nextCount} match{nextCount > 1 ? 's' : ''}</span>}
+              {uncovered.length > 0 && <span className="font-bold">Staff à prévoir · {uncovered.map(m => 'T' + m.court).join(', ')}</span>}
+              {pendingPrevious.length > 0 && <button className="font-bold underline" onClick={() =>
+                document.getElementById('session-' + pendingPrevious[0].sessionNumber)?.scrollIntoView({block:'center'})
+              }>⚠ {pendingPrevious.length} score(s) en retard</button>}
+            </div>
+            <div className="session-controls flex flex-wrap items-center gap-2 p-2 bg-gray-100 dark:bg-gray-700 rounded-md">
+              <div className="flex-grow flex flex-wrap items-center gap-2">
 
                 {hasBeenScheduled && numberOfCourts > 0 && (
                   <div className="flex items-center gap-3 px-3 py-1 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-gray-600">
-                    <span className="text-xs font-bold text-gray-500 uppercase">Terrains :</span>
-                    <div className="flex gap-2">
+                    <span className="text-xs font-bold text-gray-500 uppercase">Terrains</span>
+                    <div className="flex flex-wrap gap-1">
                         {Array.from({ length: numberOfCourts }, (_, i) => i + 1).map(court => {
                           const isReady = readyCourts.includes(court);
                           return (
@@ -346,7 +357,7 @@ const GlobalSchedule: React.FC = () => {
       <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-md">
         {hasBeenScheduled ? (
             <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
+            <table className="schedule-board w-full text-sm text-left">
                 <thead className="text-xs text-gray-700 dark:text-gray-400 uppercase bg-gray-50 dark:bg-gray-700">
                 <tr>
                     <th scope="col" className="px-4 py-3">Poule</th>
@@ -372,7 +383,7 @@ const GlobalSchedule: React.FC = () => {
                         return (
                             <React.Fragment key={`session-${sessionKey}`}>
                                 {sessionIndex>0&&<tr aria-hidden="true" className="global-session-gap"><td colSpan={8}/></tr>}
-                                <tr className={`global-session-heading ${isCurrent ? 'bg-blue-100 dark:bg-blue-900/50' : isPast ? 'bg-gray-50 dark:bg-gray-800' : 'bg-gray-100 dark:bg-gray-700'}`}>
+                                <tr id={'session-' + sessionKey} className={`global-session-heading ${isCurrent ? 'bg-blue-100 dark:bg-blue-900/50' : isPast ? 'bg-gray-50 dark:bg-gray-800' : 'bg-gray-100 dark:bg-gray-700'}`}>
                                 <td colSpan={8} className="px-3 py-3">
                                     <button type="button" aria-expanded={expanded} onClick={() => setExpandedSessions(prev => ({ ...prev, [sessionKey]: !expanded }))}
                                         className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg font-bold text-sm mb-2 ${
@@ -387,6 +398,7 @@ const GlobalSchedule: React.FC = () => {
                                                 EN COURS
                                             </span>
                                         )}
+                                        {!complete && <span className="text-xs">{sessionMatches.filter(m => m.status === 'finished').length} / {sessionMatches.length} scores</span>}
                                         {complete && <span className="ml-2 text-xs">Tous les scores validés</span>}
                                         <span className="ml-auto" aria-hidden="true">{expanded ? '▾' : '▸'}</span>
                                     </button>
@@ -432,7 +444,7 @@ const GlobalSchedule: React.FC = () => {
         ): (
             <div className="text-center py-16">
                 <h3 className="text-xl font-semibold text-gray-700 dark:text-gray-300">Le calendrier est vide.</h3>
-                <p className="mt-2 text-gray-500 dark:text-gray-400">Générez les poules et les matchs depuis l'onglet 'Poules' pour peupler le calendrier.</p>
+                <p className="mt-2 text-gray-500 dark:text-gray-400">Générez les poules et les matchs dans l’onglet « Organisation » pour afficher le calendrier.</p>
             </div>
         )}
       </div>

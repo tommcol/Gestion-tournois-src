@@ -40,7 +40,7 @@ test('le mode manuel prépare les tours suivants sans toucher aux autres catégo
   const otherCategoryMatches = [{ id: 'keep-this', categoryId: 'cat-b', round: 'semiFinal' }];
   const initialManualMatches = createEmptyPairings(4, 'cat-a');
   const nextState = finalPhaseReducer(
-    { finalMatches: { 'cat-b': otherCategoryMatches } },
+    { teams: [], matches: [], finalMatches: { 'cat-b': otherCategoryMatches } },
     { type: 'UPDATE_MANUAL_PAIRINGS', payload: { categoryId: 'cat-a', matches: initialManualMatches } }
   );
 

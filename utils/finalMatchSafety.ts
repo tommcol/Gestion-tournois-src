@@ -2,6 +2,7 @@ import { FinalMatch, TournamentState } from '../types';
 import { validScore } from './tournamentFlow';
 
 export function finalMatchStartIssue(state: TournamentState, match: FinalMatch): string | null {
+  if (pendingPoolScores(state, match.categoryId)) return 'Il reste des scores de poule dans cette catégorie.';
   if (match.status === 'finished') return 'Ce match est déjà terminé.';
   if (!match.team1Id || !match.team2Id || match.team1Id === match.team2Id) return 'Il faut deux équipes différentes pour démarrer ce match.';
   if (!Number.isInteger(match.court) || match.court! < 1 || match.court! > state.numberOfCourts) return 'Choisissez un terrain valide avant de démarrer.';
@@ -32,3 +33,18 @@ export function beginFinalOvertime(state: TournamentState, data: { categoryId: s
   return { ...state, finalMatches: { ...state.finalMatches, [data.categoryId]: state.finalMatches[data.categoryId].map(m => m.id === match.id ? { ...m, isOvertime: true, overtimeStartScore: data.score1 } : m) } };
 }
 
+
+export function pendingPoolScores(state: TournamentState, categoryId: string) {
+  const ids = new Set(state.teams.filter(t => t.categoryId === categoryId).map(t => t.id));
+  return state.matches.filter(m => (ids.has(m.team1Id) || ids.has(m.team2Id)) &&
+    (m.status !== 'finished' || m.score1 == null || m.score2 == null)).length;
+}
+
+export function finalScoreIssue(state: TournamentState, match: FinalMatch, winner: string | null) {
+  if (pendingPoolScores(state, match.categoryId)) return 'Terminez les matchs de poule de cette catégorie avant de saisir les finales.';
+  if (match.winnerId === winner) return null;
+  const dependent = state.finalMatches[match.categoryId]?.find(m =>
+    (m.sourceMatch1 === match.id || m.sourceMatch2 === match.id) &&
+    (m.status === 'finished' || m.isReady || m.isOvertime));
+  return dependent ? 'Ce changement de vainqueur modifierait un match déjà lancé ou terminé. Arrêtez le match actif ou, si les résultats sont erronés, sauvegardez puis régénérez le tableau de cette catégorie.' : null;
+}

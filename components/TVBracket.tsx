@@ -69,9 +69,12 @@ const TVBracket: React.FC<TVBracketProps> = ({ category, finalMatches, teams }) 
     const scoreFontSize = fontSize * 1.4;
 
     if (!currentRound) return null;
+    const final = currentMatches.find(m => m.round === 'final');
+    const champion = final?.status === 'finished' && final.winnerId &&
+        [final.team1Id,final.team2Id].includes(final.winnerId) ? getTeam(final.winnerId) : null;
 
     return (
-        <div className="h-full flex flex-col overflow-hidden bg-gray-950/40 px-6 py-4">
+        <div className="arena-board h-full flex flex-col overflow-hidden bg-gray-950/40 px-6 py-4">
             {/* Header */}
             <div className="h-20 flex items-center justify-between border-b-4 border-purple-600 mb-2 shrink-0">
                 <h1 className="text-5xl font-black uppercase tracking-tighter text-white">
@@ -85,6 +88,9 @@ const TVBracket: React.FC<TVBracketProps> = ({ category, finalMatches, teams }) 
             </div>
 
             {/* Colonnes header */}
+            {champion && <div className="arena-champion" key={champion.id}>
+                <span>★ Victoire</span><strong>{champion.name}</strong>
+            </div>}
             <div className="flex px-6 text-gray-500 font-black uppercase tracking-widest shrink-0" style={{ fontSize: `${subFontSize * 0.9}px` }}>
                 <div className="w-[12%] text-center">Terrain</div>
                 <div className="w-[63%] px-10">Match</div>
@@ -100,14 +106,14 @@ const TVBracket: React.FC<TVBracketProps> = ({ category, finalMatches, teams }) 
                 {visibleMatches.map(match => {
                     const team1 = getTeam(match.team1Id);
                     const team2 = getTeam(match.team2Id);
-                    const t1Name = team1?.name || 'TBD';
-                    const t2Name = team2?.name || 'TBD';
+                    const t1Name = team1?.name || 'À déterminer';
+                    const t2Name = team2?.name || 'À déterminer';
                     const isFinished = match.status === 'finished';
-                    const t1Wins = isFinished && (match.score1 ?? 0) > (match.score2 ?? 0);
-                    const t2Wins = isFinished && (match.score2 ?? 0) > (match.score1 ?? 0);
+                    const t1Wins = isFinished && match.winnerId === match.team1Id;
+                    const t2Wins = isFinished && match.winnerId === match.team2Id;
 
                     return (
-                        <div key={match.id} className="bg-gray-800/40 backdrop-blur-md rounded-2xl overflow-hidden shadow-2xl border border-gray-700/50 flex items-stretch min-h-0">
+                        <div key={match.id} className="arena-row bg-gray-800/40 backdrop-blur-md rounded-2xl overflow-hidden shadow-2xl border border-gray-700/50 flex items-stretch min-h-0">
                             {/* Terrain */}
                             <div
                                 className="w-[12%] flex items-center justify-center font-black text-purple-400 bg-purple-900/10 border-r border-gray-700/50"
@@ -127,7 +133,7 @@ const TVBracket: React.FC<TVBracketProps> = ({ category, finalMatches, teams }) 
                                     >
                                         {t1Name}
                                     </div>
-                                    <div className="text-gray-500 font-bold" style={{ fontSize: `${subFontSize}px`, margin: '4px 0' }}>VS</div>
+                                    <div className="text-gray-500 font-bold" style={{ fontSize: `${subFontSize}px`, margin: '4px 0' }}>{match.round === 'final' ? 'Finale' : match.round === 'thirdPlace' ? '3ᵉ place' : 'VS'}</div>
                                     <div
                                         className={`font-black uppercase tracking-tight leading-none ${
                                             !isFinished ? 'text-white' : t2Wins ? 'text-green-400' : 'text-red-400'
@@ -144,7 +150,7 @@ const TVBracket: React.FC<TVBracketProps> = ({ category, finalMatches, teams }) 
                                 className="w-[25%] flex items-center justify-center font-black border-l border-gray-700/30"
                                 style={{ fontSize: `${scoreFontSize}px` }}
                             >
-                                {isFinished ? (
+                                {match.isForfeit ? <span className="text-4xl">Forfait</span> : isFinished ? (
                                     <div className="flex items-center gap-4">
                                         <span className={t1Wins ? 'text-green-400' : t2Wins ? 'text-red-400' : 'text-purple-400'}>{match.score1}</span>
                                         <span className="text-gray-600">-</span>

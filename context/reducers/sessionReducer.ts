@@ -1,3 +1,4 @@
+import { pendingPoolScores } from '../../utils/finalMatchSafety';
 
 import { TournamentState, TournamentAction } from '../../types';
 import { calculateAllStandings } from '../../utils/standingsLogic';
@@ -45,6 +46,7 @@ export const sessionReducer = (state: TournamentState, action: TournamentAction)
       };
     }
     case 'START_FINAL_PHASE': {
+      if (Object.keys(state.finalMatches).some(id => pendingPoolScores(state, id))) return state;
       const scheduledFinalMatches = scheduleFinalMatches(state.finalMatches, state.numberOfCourts, state.categories);
       
       return {

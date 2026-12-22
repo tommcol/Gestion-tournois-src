@@ -18,6 +18,7 @@ export function receiveCourtScore(state: TournamentState, submission: CourtSubmi
   const next = submission.categoryId
     ? finalPhaseReducer(state, { type: 'UPDATE_FINAL_MATCH_SCORE', payload: { categoryId: submission.categoryId, matchId: submission.matchId, score1: submission.score1, score2: submission.score2 } })
     : poolMatchReducer(state, { type: 'UPDATE_MATCH_SCORE', payload: { matchId: submission.matchId, score1: submission.score1, score2: submission.score2 } });
+  if (next === state) return { state, status: 'rejected' as const };
   return { state: submission.categoryId ? reassignOfficials(next) : next, status: 'received' as const };
 }
 

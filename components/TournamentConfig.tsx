@@ -181,8 +181,7 @@ const TournamentConfig: React.FC = () => {
       <div className="space-y-4 max-w-4xl mx-auto">
 
         <OnlineTournament />
-        <MediaFolders />
-        <TVMomentSettings />
+
         {/* SECTION 1 - INFORMATIONS GÉNÉRALES */}
         <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
             <SectionHeader icon="🏗️" title="Informations générales" sectionKey="general" />
@@ -544,6 +543,10 @@ const TournamentConfig: React.FC = () => {
             </button>
         </div>
 
+        <AppearanceSettings />
+        <MediaFolders />
+        <TVMomentSettings />
+
         {/* Backup & Restore and Danger Zone */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8">
             <div className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 border-l-4 border-l-indigo-500">
@@ -575,7 +578,7 @@ const TournamentConfig: React.FC = () => {
                 </button>
             </div>
         </div>
-        <AppearanceSettings />
+
       </div>
       {dialogOpenFor !== null && (
         <CategoryDialog 

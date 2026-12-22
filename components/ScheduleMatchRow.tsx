@@ -79,7 +79,7 @@ function ScheduleMatchRow({ match, team1, team2, category, poolDisplayName, isPa
                                                         onClick={() => setEditingMatch(match)}
                                                         className="text-[10px] text-gray-400 hover:text-gray-600 uppercase font-bold tracking-tighter"
                                                     >
-                                                        Saisie complexe
+                                                        Score ou forfait
                                                     </button>
                                                 </div>
                                             ) : (

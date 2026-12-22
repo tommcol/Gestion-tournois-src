@@ -98,3 +98,29 @@ test('prolongation Cloudflare durable : un point refusé, deux points acceptés 
   assert.equal(restored.handle(principal, 'court_submit', { ...data, score1: 10 }).reply.status, 'overtime');
   assert.equal(restored.handle(principal, 'court_submit', { ...data, score1: 11, score2: 10 }).reply.status, 'received');
 });
+
+test('une correction préserve les participants des matchs actifs et du podium', () => {
+  let s = fixture();
+  const [a,b,f,p] = s.finalMatches.c;
+  s = score(score(s,a),b);
+  assert.equal(score(s,a,5,8).finalMatches.c[2].team1Id, a.team2Id);
+  for (const match of [f,p]) {
+    const active = { ...s, finalMatches: { c: s.finalMatches.c.map(m => m.id === match.id ? {...m,isReady:true} : m) } };
+    assert.equal(score(active,a,5,8),active);
+  }
+  s = score(score(s,f),p);
+  assert.equal(score(s,a,5,8),s);
+  assert.equal(score(s,a,15,8).finalMatches.c[0].score1,15);
+  assert.equal(finalPhaseReducer(s,{type:'UPDATE_FINAL_MATCH_SCORE',payload:{categoryId:'c', matchId:a.id,score1:0,score2:0,isForfeit:'team1'}}),s);
+  assert.equal(receiveCourtScore(s,{id:'late',court:1,categoryId:'c',matchId:a.id,score1:1,score2:3},true).status,'rejected');
+});
+
+test('les poules incomplètes verrouillent uniquement la catégorie concernée', () => {
+  const s = fixture(), a = s.finalMatches.c[0];
+  s.matches = [{ team1Id:a.team1Id,team2Id:a.team2Id,status:'pending' }];
+  assert.equal(score(s,a),s);
+  assert.equal(ready(s,a),s);
+  assert.equal(finalPhaseReducer(s,{type:'GENERATE_FINAL_PHASE',payload:{categoryId:'c',qualifiedTeams:s.teams,totalTeams:4,mode:'auto'}}),s);
+  s.matches = [{team1Id:'other',team2Id:'another',status:'pending'}];
+  assert.equal(score(s,a).finalMatches.c[0].status,'finished');
+});

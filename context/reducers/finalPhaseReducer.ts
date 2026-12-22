@@ -1,6 +1,6 @@
 
 import { validScore } from '../../utils/tournamentFlow';
-import { finalMatchStartIssue } from '../../utils/finalMatchSafety';
+import { pendingPoolScores, finalScoreIssue, finalMatchStartIssue } from '../../utils/finalMatchSafety';
 import { TournamentState, TournamentAction, FinalMatch } from '../../types';
 import { generateAutoPairings, createEmptyPairings, generateBracket, updateWinnerInFinals } from '../../utils/finalPhaseLogic';
 
@@ -15,6 +15,7 @@ export const finalPhaseReducer = (state: TournamentState, action: TournamentActi
     }
     case 'GENERATE_FINAL_PHASE': {
       const { categoryId, qualifiedTeams, totalTeams, mode } = action.payload;
+      if (mode === 'auto' && pendingPoolScores(state, categoryId)) return state;
       let newMatchesForCategory: FinalMatch[] = [];
       if(mode === 'auto') {
         newMatchesForCategory = generateAutoPairings(
@@ -37,6 +38,7 @@ export const finalPhaseReducer = (state: TournamentState, action: TournamentActi
     }
     case 'UPDATE_MANUAL_PAIRINGS': {
       const { categoryId, matches } = action.payload;
+      if (pendingPoolScores(state, categoryId)) return state;
       const completeBracket = generateBracket(matches, categoryId);
       return { 
         ...state,
@@ -95,13 +97,12 @@ export const finalPhaseReducer = (state: TournamentState, action: TournamentActi
       if (!validScore(score1, score2) || (!isForfeit && score1 === score2)) return state;
       const target = state.finalMatches[categoryId]?.find(m => m.id === matchId);
       if (!target?.team1Id || !target.team2Id) return state;
+      const winnerId = (isForfeit ? isForfeit === 'team2' : score1 > score2) ? target.team1Id : target.team2Id;
+      if (finalScoreIssue(state, target, winnerId)) return state;
       const categoryMatches = state.finalMatches[categoryId] || [];
 
       let updatedFinalMatches = categoryMatches.map(m => {
         if (m.id === matchId) {
-          const winnerId = isForfeit 
-            ? (isForfeit === 'team1' ? m.team2Id : m.team1Id)
-            : (score1 > score2 ? m.team1Id : m.team2Id);
           return { ...m, score1, score2, isForfeit: isForfeit ?? null, winnerId, isOvertime: false, isReady: false, status: 'finished' as const };
         }
         return m;

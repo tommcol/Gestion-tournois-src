@@ -101,10 +101,16 @@ test('la correction des poules ne recrée pas un tableau final déjà organisé'
 // Un tableau ajouté pendant les finales reçoit un créneau sans déplacer les résultats existants.
 test('les nouveaux matchs sont planifiés sans déplacer un match déjà joué', () => {
   const state = fixture(); state.numberOfCourts = 2;
+  state.matches[0] = { ...pool, status: "finished", score1: 15, score2: 8 };
   state.finalMatches.cat[0] = { ...final, status: 'finished', score1: 15, score2: 9, sessionNumber: 1, court: 1 };
   state.finalMatches.cat.push({ ...final, id: 'new-match', court: undefined, sessionNumber: undefined });
   const next = sessionReducer(state, { type: 'START_FINAL_PHASE' });
   assert.deepEqual(next.finalMatches.cat[0], state.finalMatches.cat[0]);
   assert.equal(next.finalMatches.cat[1].sessionNumber, 1);
   assert.equal(next.finalMatches.cat[1].court, 2);
+});
+
+test('la TV ne lance pas des finales avec un score de poule manquant', () => {
+  const state = fixture();
+  assert.equal(sessionReducer(state,{type:'START_FINAL_PHASE'}),state);
 });

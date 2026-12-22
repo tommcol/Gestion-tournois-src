@@ -29,7 +29,7 @@ const PreviousSessionResults: React.FC<PreviousSessionResultsProps> = ({ matches
     const subFontSize = fontSize * 0.6;     // VS
     
     return (
-        <div className="h-full flex flex-col overflow-hidden bg-gray-950/40 px-6 py-4">
+        <div className="arena-board h-full flex flex-col overflow-hidden bg-gray-950/40 px-6 py-4">
             {/* Header - Fixed Height 80px */}
             <div className="h-20 flex items-center justify-between border-b-4 border-blue-600 mb-2 shrink-0">
                 <h1 className="text-5xl font-black uppercase tracking-tighter text-white">
@@ -60,12 +60,12 @@ const PreviousSessionResults: React.FC<PreviousSessionResultsProps> = ({ matches
                     const team2 = getTeam(match.team2Id);
                     const category = team1 ? categories.find(c => c.id === team1.categoryId) : null;
                     
-                    const isFinished = match.score1 !== undefined && match.score2 !== undefined && match.score1 !== null;
-                    const team1Wins = isFinished && match.score1! > match.score2!;
-                    const team2Wins = isFinished && match.score2! > match.score1!;
+                    const isFinished = match.status === "finished" && match.score1 != null && match.score2 != null;
+                    const team1Wins = isFinished && (match.isForfeit ? match.isForfeit === 'team2' : match.score1! > match.score2!);
+                    const team2Wins = isFinished && (match.isForfeit ? match.isForfeit === 'team1' : match.score2! > match.score1!);
                     
                     return (
-                        <div key={match.id} className="bg-gray-800/40 backdrop-blur-md rounded-2xl overflow-hidden shadow-2xl border border-gray-700/50 flex items-stretch min-h-0">
+                        <div key={match.id} className="arena-row bg-gray-800/40 backdrop-blur-md rounded-2xl overflow-hidden shadow-2xl border border-gray-700/50 flex items-stretch min-h-0">
                             {/* Court Number */}
                             <div 
                                 className="w-[12%] flex items-center justify-center font-black text-blue-400 bg-blue-900/10 border-r border-gray-700/50"
@@ -109,7 +109,7 @@ const PreviousSessionResults: React.FC<PreviousSessionResultsProps> = ({ matches
                                 className="w-[25%] flex items-center justify-center font-black border-l border-gray-700/30"
                                 style={{ fontSize: `${fontSize * 1.4}px` }}
                             >
-                                {isFinished ? (
+                                {match.isForfeit ? <span className="text-4xl">Forfait équipe {team1Wins ? 2 : 1}</span> : isFinished ? (
                                     <div className="flex items-center gap-3">
                                         <span className={team1Wins ? 'text-green-400' : team2Wins ? 'text-red-400' : 'text-blue-400'}>
                                             {match.score1}

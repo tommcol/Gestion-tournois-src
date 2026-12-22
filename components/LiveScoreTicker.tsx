@@ -58,8 +58,8 @@ function LiveScoreTicker({ showLiveScores, poolsOver, pauseTimeLeft, tournamentN
                             </div>
                         ) : (
                             <div className="absolute inset-0 flex items-center justify-center">
-                                <span className="text-lg font-black text-white/10 tracking-[1.5em] uppercase pointer-events-none">
-                                    {tournamentName || "Tournoi Pro"} — Affichage Officiel
+                                <span className="text-3xl font-bold text-white tracking-wide uppercase pointer-events-none truncate px-6">
+                                    {tournamentName || "Tournoi Pro"} · Affichage Officiel
                                 </span>
                             </div>
                         )}
