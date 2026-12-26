@@ -423,7 +423,7 @@ const HelpGuide: React.FC = () => {
             </Section>
 
             <Section icon="🎯" title="Conseils pour le jour J" subtitle="Retours d'expérience">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 canvas-md:grid-cols-2 gap-3">
                     {[
                         { icon: '🌙', title: 'La veille', text: 'Préparez équipes et configuration. Le jour J : générer les poules et lancer.' },
                         { icon: '🖨️', title: 'Feuilles de match', text: 'Imprimez par session juste avant chaque session — noms et bonus pré-remplis.' },

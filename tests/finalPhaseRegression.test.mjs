@@ -124,3 +124,17 @@ test('les poules incomplètes verrouillent uniquement la catégorie concernée',
   s.matches = [{team1Id:'other',team2Id:'another',status:'pending'}];
   assert.equal(score(s,a).finalMatches.c[0].status,'finished');
 });
+
+test('Cloudflare refuse les quarts à quatre équipes sans modifier le tableau ni la révision', () => {
+  const room = RoomEngine.create(fixture(4));
+  const before = structuredClone(room.record);
+  const result = room.handle({ role: 'admin' }, 'tournament_action', {
+    id: 'invalid-bracket', action: { type: 'GENERATE_FINAL_PHASE', payload: {
+      categoryId: 'c', qualifiedTeams: room.record.state.teams, totalTeams: 8, mode: 'auto'
+    } }
+  });
+  assert.equal(result.reply.status, 'rejected');
+  assert.match(result.reply.error, /8 équipes/);
+  assert.deepEqual(room.record, before);
+  assert.equal(result.persist, false);
+});

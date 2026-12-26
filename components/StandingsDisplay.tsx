@@ -96,7 +96,7 @@ const StandingsDisplay: React.FC = () => {
                 </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 canvas-md:grid-cols-2 canvas-lg:grid-cols-3 gap-6">
                 {categoryPools.map((pool, index) => (
                     <PoolStandingCard key={pool.id} pool={pool} index={index} swiss={selectedCategory?.tournamentType === 'swiss'} getTeamName={getTeamName} />
                 ))}

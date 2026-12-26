@@ -71,7 +71,7 @@ const TeamRoadmaps: React.FC = () => {
       <section className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold">2. Choisir les équipes à imprimer</h2><span className="text-sm">{selectedIds.length} / {categoryTeams.length} équipes</span></div>
         <div className="flex gap-2"><button onClick={() => setSelections(previous => ({ ...previous, [categoryId]: undefined }))} className={button}>Toutes les équipes</button><button onClick={() => setSelections(previous => ({ ...previous, [categoryId]: [] }))} className={button}>Tout décocher</button></div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">{categoryTeams.map(team => <label key={team.id} className="flex items-center gap-2 p-2 border rounded-lg"><input type="checkbox" checked={selectedIds.includes(team.id)} onChange={event => changeTeam(team.id, event.target.checked)} />{team.name}</label>)}</div>
+        <div className="grid grid-cols-1 canvas-sm:grid-cols-2 canvas-lg:grid-cols-3 gap-2">{categoryTeams.map(team => <label key={team.id} className="flex items-center gap-2 p-2 border rounded-lg"><input type="checkbox" checked={selectedIds.includes(team.id)} onChange={event => changeTeam(team.id, event.target.checked)} />{team.name}</label>)}</div>
         {!categoryTeams.length && <p>Aucune équipe dans cette catégorie.</p>}
       </section>
       <section className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm space-y-3">

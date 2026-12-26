@@ -1,5 +1,7 @@
 import { beginFinalOvertime, finalMatchStartIssue } from './utils/finalMatchSafety';
-import { readLiveScore } from './utils/liveScores';
+import { FinalBracketError } from './utils/finalPhaseLogic';
+import { readLiveScore, sameLiveScore } from './utils/liveScores';
+import { createServerSaveTracker } from './utils/serverSaveStatus';
 import { tournamentReducer } from './context/tournamentReducer';
 import { diffState } from './utils/statePatch';
 import { createCoalescedSave } from './utils/coalescedSave';
@@ -10,6 +12,7 @@ import express from 'express';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
 import path from 'path';
+import { randomUUID } from 'node:crypto';
 import fs from 'fs';
 import cors from 'cors';
 import { getPreviousSessionSnapshot } from './utils/sessionSnapshot';
@@ -34,14 +37,20 @@ async function startServer() {
     app.use(cors());
     app.use(express.json({ limit: '50mb' }));
 
+    const saveTracker = createServerSaveTracker(status => io.to('organizers').emit('server_save_status', status));
     let persistenceQueue: Promise<void> = Promise.resolve();
     const persistTournamentState = (state: any) => {
         const serializedState = JSON.stringify(state);
         const writeTask = persistenceQueue.then(async () => {
             await fs.promises.mkdir(DATA_DIR, { recursive: true });
             const temporaryFile = `${DATA_FILE}.${process.pid}.${Date.now()}.tmp`;
-            await fs.promises.writeFile(temporaryFile, serializedState);
-            await fs.promises.rename(temporaryFile, DATA_FILE);
+            try {
+                await fs.promises.writeFile(temporaryFile, serializedState);
+                await fs.promises.rename(temporaryFile, DATA_FILE);
+            } catch (error) {
+                await fs.promises.rm(temporaryFile, { force: true }).catch(() => {});
+                throw error;
+            }
         });
         persistenceQueue = writeTask.catch((err) => {
             console.error('Erreur sauvegarde:', err);
@@ -87,7 +96,7 @@ async function startServer() {
     app.use('/uploads', express.static(UPLOADS_DIR, { maxAge: '1y', immutable: true }));
 
     app.get('/health', (_req, res) => {
-        res.json({ ok: true });
+        res.json({ ok: true, ...(process.env.TOURNAMENT_INSTANCE_ID ? {instanceId:process.env.TOURNAMENT_INSTANCE_ID} : {}) });
     });
 
     app.post('/save', async (req, res) => {
@@ -109,7 +118,12 @@ async function startServer() {
     let recentActions: string[] = [];
     const activeActions = new Map<string, Promise<void>>();
     const stateSaver = createCoalescedSave<any>(persistTournamentState, 200);
-    const saveState = (immediate = false) => stateSaver.save({ ...tournamentState, __sync: { revision, recentActions: [...recentActions] } }, immediate);
+    const saveState = (immediate = false) => {
+        const finish = saveTracker.beginState();
+        return stateSaver.save({ ...tournamentState, __sync: { revision, recentActions: [...recentActions] } }, immediate).then(
+            () => finish(true), error => { finish(false); throw error; }
+        );
+    };
     const broadcastState = (previous: any) => {
         const patches = diffState(previous, tournamentState);
         if (!patches.length) return;
@@ -131,40 +145,23 @@ async function startServer() {
         }
     }
 
-    const cleanupSnapshots = () => {
-        if (!fs.existsSync(BACKUPS_DIR)) return;
+    const saveSnapshot = async (state: any, sessionNum: number) => {
+        const finish = saveTracker.beginArchive(sessionNum);
+        const target = path.join(BACKUPS_DIR, `tournament_data_session_${sessionNum}_${Date.now()}_${randomUUID()}.json`);
+        const temporary = target + '.tmp';
         try {
-            const files = fs.readdirSync(BACKUPS_DIR)
-                .filter(f => f.startsWith('tournament_data_session_') && f.endsWith('.json'))
-                .map(f => ({
-                    name: f,
-                    time: fs.statSync(path.join(BACKUPS_DIR, f)).mtime.getTime()
-                }))
-                .sort((a, b) => b.time - a.time);
-
-            if (files.length > 5) {
-                files.slice(5).forEach(f => {
-                    fs.unlinkSync(path.join(BACKUPS_DIR, f.name));
-                    console.log(`Deleted old snapshot: ${f.name}`);
-                });
-            }
-        } catch (e) {
-            console.error('Failed to cleanup snapshots:', e);
+            await fs.promises.mkdir(BACKUPS_DIR, { recursive: true });
+            await fs.promises.writeFile(temporary, JSON.stringify(state));
+            await fs.promises.rename(temporary, target);
+            finish(true);
+        } catch (error) {
+            await fs.promises.rm(temporary, { force: true }).catch(() => {});
+            finish(false);
+            throw error;
         }
     };
-
-    const saveSnapshot = async (state: any, sessionNum: number) => {
-        try {
-            if (!fs.existsSync(BACKUPS_DIR)) {
-                await fs.promises.mkdir(BACKUPS_DIR, { recursive: true });
-            }
-            const fileName = `tournament_data_session_${sessionNum}_${Date.now()}.json`;
-            await fs.promises.writeFile(path.join(BACKUPS_DIR, fileName), JSON.stringify(state));
-            console.log(`Created snapshot for session ${sessionNum}`);
-            cleanupSnapshots();
-        } catch (e) {
-            console.error('Failed to save snapshot:', e);
-        }
+    const archiveSession = (state: any, sessionNum: number) => {
+        void saveSnapshot(state, sessionNum).catch(error => console.error('Échec de la sauvegarde de session :', error));
     };
 
     // Les accusés de réception sont sauvegardés avec le tournoi : un renvoi après
@@ -208,6 +205,41 @@ async function startServer() {
         if (musicSnapshot) socket.emit('music_sync', musicSnapshot);
         const role = socket.handshake.auth?.role || 'admin';
         socket.join(socket.handshake.auth?.protocol === 2 ? 'incremental' : 'legacy');
+        if (role === 'admin') {
+            socket.join('organizers');
+            socket.emit('server_save_status', saveTracker.snapshot());
+        }
+
+        const localOrganizer = role === 'admin' && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(socket.handshake.address);
+        const archiveName = /^tournament_data_session_(\d+)_(\d+)(?:_[a-f0-9-]+)?\.json$/;
+        socket.on('backup_list', async (reply) => {
+            if (typeof reply !== 'function') return;
+            if (!localOrganizer) return reply({ error: 'Ouvrez la régie sur l’ordinateur qui héberge le tournoi.' });
+            try {
+                const files = await fs.promises.readdir(BACKUPS_DIR, { withFileTypes: true })
+                    .catch(error => { if (error.code === 'ENOENT') return []; throw error; });
+                const archives = files.flatMap(file => {
+                    const parts = file.isFile() && archiveName.exec(file.name);
+                    return parts ? [{ name: file.name, session: Number(parts[1]), date: Number(parts[2]) }] : [];
+                }).sort((a, b) => b.date - a.date || a.name.localeCompare(b.name));
+                reply({ archives });
+            } catch {
+                reply({ error: 'Les archives du serveur sont momentanément indisponibles.' });
+            }
+        });
+        socket.on('backup_read', async (name, reply) => {
+            if (typeof reply !== 'function') return;
+            if (!localOrganizer || typeof name !== 'string' || !archiveName.test(name)) {
+                return reply({ error: 'Archive inaccessible.' });
+            }
+            try {
+                const file = path.join(BACKUPS_DIR, name);
+                if (!(await fs.promises.lstat(file)).isFile()) return reply({ error: 'Archive inaccessible.' });
+                reply({ text: await fs.promises.readFile(file, 'utf8') });
+            } catch {
+                reply({ error: 'Impossible de lire cette archive.' });
+            }
+        });
 
         // Send initial state
         if (tournamentState) {
@@ -228,12 +260,7 @@ async function startServer() {
         const readyCourts = Object.entries(courtReadyStatus)
             .filter(([, ready]) => ready)
             .map(([court]) => parseInt(court));
-        if (readyCourts.length > 0) {
-            socket.emit('court_ready_update', {
-                court: -1, // signal initial
-                readyCourts
-            });
-        }
+        socket.emit('court_ready_update', { court: -1, readyCourts });
 
         socket.on('state_request', () => {
             if (tournamentState) socket.emit('state_update', tournamentState, { revision });
@@ -264,21 +291,34 @@ async function startServer() {
                     const issue = target ? finalMatchStartIssue(previous, target) : 'Match introuvable.';
                     if (issue) return acknowledge({ status: 'rejected', error: issue });
                 }
+                if (['SET_STATE', 'START_TOURNAMENT', 'FINISH_POOL_STAGE', 'START_FINAL_PHASE', 'CLEAR_DATA', 'RESET_TOURNAMENT'].includes(action.type)) {
+                    await saveSnapshot(previous, previous.currentSession);
+                    if (previous !== tournamentState) return acknowledge({ status: 'retry' });
+                }
                 const next = tournamentReducer(previous, action);
                 const snapshot = getPreviousSessionSnapshot(previous, next);
+                if (action.type === 'SET_STATE') {
+                    const resetClock: ClockSnapshot = {
+                        type: 'timer_reset', session: next.currentSession, finals: !!next.isFinalPhase,
+                        payload: { timeLeft: next.timerDuration }, matchIds: [],
+                    };
+                    saveAuxiliary(CLOCK_FILE, resetClock);
+                    clock = resetClock;
+                }
                 tournamentState = next;
-                if (snapshot) {
-                    void saveSnapshot(snapshot.state, snapshot.sessionNumber);
+                if (snapshot) archiveSession(snapshot.state, snapshot.sessionNumber);
+                if (snapshot || action.type === 'SET_STATE') {
                     courtReadyStatus = {}; liveScoresState = {}; io.emit('courts_reset');
                 }
+                if (action.type === 'SET_STATE') io.emit('timer_sync', clock);
                 recentActions = [...recentActions.slice(-511), id];
                 broadcastState(previous);
-                const durable = saveState(['UPDATE_MATCH_SCORE', 'UPDATE_FINAL_MATCH_SCORE', 'SET_STATE', 'NEXT_SESSION', 'PREVIOUS_SESSION', 'CLEAR_DATA', 'RESET_TOURNAMENT'].includes(action.type));
+                const durable = saveState(['UPDATE_MATCH_SCORE', 'UPDATE_FINAL_MATCH_SCORE', 'SET_STATE', 'NEXT_SESSION', 'PREVIOUS_SESSION', 'START_TOURNAMENT', 'FINISH_POOL_STAGE', 'START_FINAL_PHASE', 'CLEAR_DATA', 'RESET_TOURNAMENT'].includes(action.type));
                 activeActions.set(id, durable);
                 try { await durable; acknowledge({ status: 'received' }); }
                 catch { acknowledge({ status: 'retry' }); }
                 finally { activeActions.delete(id); }
-            } catch (error) { acknowledge({ status: 'rejected', error: 'Modification impossible. Vérifiez les données saisies.' }); }
+            } catch (error) { acknowledge({ status: 'rejected', error: error instanceof FinalBracketError ? error.message : 'Modification impossible. Vérifiez les données saisies.' }); }
         });
 
         // Ancien protocole conservé pour les appareils déjà ouverts.
@@ -326,7 +366,7 @@ async function startServer() {
             tournamentState.standings = calculateAllStandings(tournamentState.pools || [], tournamentState.matches);
             const sessionSnapshot = getPreviousSessionSnapshot(previousState, newState);
             if (sessionSnapshot) {
-                void saveSnapshot(sessionSnapshot.state, sessionSnapshot.sessionNumber);
+                archiveSession(sessionSnapshot.state, sessionSnapshot.sessionNumber);
                 courtReadyStatus = {};
                 liveScoresState = {};
                 io.emit('courts_reset');
@@ -412,6 +452,7 @@ async function startServer() {
             const score = readLiveScore(data);
             if (!score || !tournamentState || score.court > tournamentState.numberOfCourts) return;
             // Strictement séparé : aucun reducer officiel, classement ou enregistrement ici.
+            if (sameLiveScore(liveScoresState[score.court], score)) return;
             liveScoresState[score.court] = score;
             io.emit('live_score_update', score);
         });

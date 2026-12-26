@@ -379,11 +379,11 @@ const TVDisplay: React.FC = () => {
                                             key={`matches-session-${isCurrentSessionLaunched ? currentSession + 1 : currentSession}`}
                                             matches={displayMatches}
                                             teams={teams}
+                                            officials={state.officials}
                                             categories={categories}
                                             sessionNumber={sessions.next}
                                             getTeam={getTeam}
                                             page={pageIndex}
-                                            officials={state.officials}
                                             showReferee={showReferee}
                                             showScorer={showScorer}
                                         />

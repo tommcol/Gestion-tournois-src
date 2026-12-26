@@ -73,7 +73,7 @@ const GlobalTimer: React.FC = () => {
     const handleStartPause = async () => {
         if (!isTournamentStarted) {
             if (!window.confirm('Le tournoi n’est pas encore démarré. Démarrer maintenant ?')) return;
-            dispatch({ type: 'START_TOURNAMENT' });
+            dispatch({ type: 'START_TOURNAMENT', payload: { startedAt: Date.now() } });
         }
         await soundManager.ensureContextState();
         if (isRunning) latest.current.emitAudioEvent({ type: 'timer_pause' });

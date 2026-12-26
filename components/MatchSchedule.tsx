@@ -45,7 +45,7 @@ const MatchSchedule: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col canvas-md:flex-row canvas-md:items-center justify-between gap-4">
         <h2 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600">
           Gestionnaire de Calendrier
         </h2>

@@ -29,7 +29,7 @@ const TeamRoadmapDialog: React.FC<TeamRoadmapDialogProps> = ({ teamId, onClose }
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col animate-in fade-in zoom-in duration-200">
+      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[calc(var(--screen-height,100vh)*.9)] flex flex-col animate-in fade-in zoom-in duration-200">
         <div className="p-6 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center">
           <div>
             <h2 className="text-2xl font-black text-gray-900 dark:text-white uppercase tracking-tight">

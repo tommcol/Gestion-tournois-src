@@ -35,39 +35,43 @@ function ScheduleMatchRow({ match, team1, team2, category, poolDisplayName, isPa
                                     <td className="px-4 py-3 text-center">
                                         <div className="flex flex-col items-center gap-2">
                                             {match.status === 'pending' ? (
-                                                <div className="flex flex-col items-center gap-2 py-2">
-                                                    <div className="flex items-center gap-3">
+                                                <div className="schedule-quick flex flex-col items-center gap-1">
+                                                    <div className="schedule-quick-controls">
                                                         {/* Equipe 1 */}
                                                         <div className="flex items-center gap-1">
                                                             <button
+                                                                aria-label="Retirer un point équipe 1"
                                                                 onClick={() => handleQuickScore(match.id, 1, -1)}
-                                                                className="w-10 h-10 bg-gray-200 dark:bg-gray-600 rounded-xl font-black text-xl hover:bg-gray-300 active:scale-95 transition-all flex items-center justify-center shadow-sm"
+                                                                className="schedule-step bg-gray-200 dark:bg-gray-600 rounded-xl font-black text-xl hover:bg-gray-300 active:scale-95 transition-all flex items-center justify-center shadow-sm"
                                                             >-</button>
-                                                            <span className="w-12 text-center font-black text-3xl tabular-nums">{quickScore.s1}</span>
+                                                            <span className="schedule-quick-value text-center font-black tabular-nums">{quickScore.s1}</span>
                                                             <button
+                                                                aria-label="Ajouter un point équipe 1"
                                                                 onClick={() => handleQuickScore(match.id, 1, 1)}
-                                                                className="w-10 h-10 bg-blue-500 text-white rounded-xl font-black text-xl hover:bg-blue-600 active:scale-95 transition-all flex items-center justify-center shadow-md shadow-blue-500/20"
+                                                                className="schedule-step bg-blue-500 text-white rounded-xl font-black text-xl hover:bg-blue-600 active:scale-95 transition-all flex items-center justify-center shadow-md shadow-blue-500/20"
                                                             >+</button>
                                                         </div>
 
-                                                        <span className="font-black text-gray-400 px-1">VS</span>
+                                                        <span className="font-black text-gray-400">VS</span>
 
                                                         {/* Equipe 2 */}
                                                         <div className="flex items-center gap-1">
                                                             <button
+                                                                aria-label="Retirer un point équipe 2"
                                                                 onClick={() => handleQuickScore(match.id, 2, -1)}
-                                                                className="w-10 h-10 bg-gray-200 dark:bg-gray-600 rounded-xl font-black text-xl hover:bg-gray-300 active:scale-95 transition-all flex items-center justify-center shadow-sm"
+                                                                className="schedule-step bg-gray-200 dark:bg-gray-600 rounded-xl font-black text-xl hover:bg-gray-300 active:scale-95 transition-all flex items-center justify-center shadow-sm"
                                                             >-</button>
-                                                            <span className="w-12 text-center font-black text-3xl tabular-nums">{quickScore.s2}</span>
+                                                            <span className="schedule-quick-value text-center font-black tabular-nums">{quickScore.s2}</span>
                                                             <button
+                                                                aria-label="Ajouter un point équipe 2"
                                                                 onClick={() => handleQuickScore(match.id, 2, 1)}
-                                                                className="w-10 h-10 bg-blue-500 text-white rounded-xl font-black text-xl hover:bg-blue-600 active:scale-95 transition-all flex items-center justify-center shadow-md shadow-blue-500/20"
+                                                                className="schedule-step bg-blue-500 text-white rounded-xl font-black text-xl hover:bg-blue-600 active:scale-95 transition-all flex items-center justify-center shadow-md shadow-blue-500/20"
                                                             >+</button>
                                                         </div>
 
                                                         <button
                                                             onClick={() => handleQuickValidate(match, quickScore)}
-                                                            className="ml-4 px-5 py-2.5 bg-green-600 text-white rounded-xl font-black text-sm hover:bg-green-700 active:scale-95 transition-all shadow-lg shadow-green-500/20 flex items-center gap-2"
+                                                            className="schedule-validate bg-green-600 text-white rounded-xl font-black text-sm hover:bg-green-700 active:scale-95 transition-all shadow-lg shadow-green-500/20 flex items-center gap-2"
                                                         >
                                                             <span>✓</span>
                                                             <span>Valider</span>

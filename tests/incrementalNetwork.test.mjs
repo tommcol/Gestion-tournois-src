@@ -42,12 +42,18 @@ test('nouveau réseau : modifications seules, scores concurrents, reconnexion, c
     const liveMessages = []; tv.socket.on('live_score_update', score => liveMessages.push(score));
     for (let n = 0; n < 100; n++) tablet.socket.emit('live_score', { court: 1, matchId: 'm', team1Name: 'A', team2Name: 'B', score1: n, score2: 8, status: 'finished', standings: { injected: true } });
     await until(() => liveMessages.at(-1)?.score1 === 99);
+    for (let n = 0; n < 100; n++) tablet.socket.emit('live_score', { court: 1, matchId: 'm', team1Name: 'A', team2Name: 'B', score1: 99, score2: 8 });
+    // Une valeur différente sert de barrière : tous les doublons précédents sont traités.
+    tablet.socket.emit('live_score', { court: 1, matchId: 'm', team1Name: 'A', team2Name: 'B', score1: 100, score2: 8 });
+    await until(() => liveMessages.at(-1)?.score1 === 100);
+    assert.equal(liveMessages.length, 101);
+    t.diagnostic('100 scores live identiques supplémentaires : aucun message rediffusé.');
     assert.equal(tv.state, officialBefore); assert.equal(tv.revision, revisionBefore); assert.equal(tv.patches.length, patchCountBefore);
     assert.equal(tv.state.matches[0].score1, null); assert.equal('standings' in liveMessages.at(-1), false);
     assert.equal(await readFile(path.join(dataDir, 'tournament_data.json'), 'utf8'), diskBefore);
     const liveLate = await connect('tv');
     // L'état officiel d'une nouvelle TV reste inchangé lui aussi.
-    await until(() => liveLate.state && liveLate.live.length); assert.equal(liveLate.state.matches[0].score1, null); assert.equal(liveLate.live.at(-1).score1, 99);
+    await until(() => liveLate.state && liveLate.live.length); assert.equal(liveLate.state.matches[0].score1, null); assert.equal(liveLate.live.at(-1).score1, 100);
     const fullBefore = tv.full, sponsor = tv.state.sponsors, playlist = tv.state.playlist;
     const action = (id, value) => send(admin.socket, 'tournament_action', { id, action: value });
     assert.equal((await action('next-1', { type: 'NEXT_SESSION' })).status, 'received'); await until(() => tv.state.currentSession === 2);

@@ -9,6 +9,9 @@ import { PoolStandingCard } from '../components/StandingsDisplay.tsx';
 import TVStandings from '../components/TVStandings.tsx';
 import LiveScoreTicker from '../components/LiveScoreTicker.tsx';
 import ScheduleMatchRow from '../components/ScheduleMatchRow.tsx';
+import ScheduleDesk from '../components/ScheduleDesk.tsx';
+import FinalsDesk from '../components/FinalsDesk.tsx';
+import { liveScoresChannel } from '../services/liveScoresChannel.ts';
 import { createLiveScoreStore } from '../utils/liveScores.ts';
 import { tournamentReducer } from '../context/tournamentReducer.ts';
 import { initialData } from '../data/initialData.ts';
@@ -99,4 +102,42 @@ test('changer d’onglet ne débranche pas les autres écouteurs du réseau', ()
   socket.emit('courts_reset'); assert.deepEqual(ready, []); assert.equal(liveResets, 1);
   cleanup(); socket.emit('courts_reset'); assert.equal(liveResets, 2);
   assert.equal(socket.listenerCount('court_ready_update'), 0); assert.equal(socket.listenerCount('courts_reset'), 1);
+});
+
+test('régie : un score live ne redessine pas les autres terrains ni les résultats officiels', () => {
+  const state = {...fixture(), numberOfCourts: 10, enableCourtView: true, isTournamentStarted: true};
+  let view;
+  liveScoresChannel.clear();
+  try {
+    act(() => { view = TestRenderer.create(h(ScheduleDesk, {state, current:state.matches, previous:[], next:[], readyCourts:[1], toggleCourtReady:()=>{}, maxSession:1, showSession:()=>{}})); });
+    const cards = () => view.root.findAllByType('article');
+    assert.equal(cards().length,10);
+    const untouched = cards()[1].props;
+    act(() => { liveScoresChannel.receive({court:1, matchId:'m0', team1Name:'A', team2Name:'B', score1:15, score2:9}); });
+    assert.equal(cards()[1].props,untouched);
+    assert.match(cards()[0].findAllByType('p').map(p=>p.children.filter(child=>typeof child==='string').join('')).join(' '),/15 : 9/);
+    assert.equal(state.matches[0].score1,null);
+    act(() => { liveScoresChannel.receive({court:1, matchId:'ancien-match', team1Name:'A', team2Name:'B', score1:21, score2:20}); });
+    assert.doesNotMatch(cards()[0].findAllByType('p').map(p=>p.children.filter(child=>typeof child==='string').join('')).join(' '),/21 : 20/);
+  } finally { if(view) act(()=>view.unmount()); liveScoresChannel.clear(); }
+});
+
+test('régie finales : le score live reste lié au match et à la catégorie actifs', () => {
+  const state = {...fixture(), numberOfCourts: 10, enableCourtView:true, finalMatches:{c:[
+    {id:'semi',categoryId:'c',round:'semiFinal',team1Id:'t0',team2Id:'t1',status:'pending',score1:null,score2:null,court:1,isReady:true},
+    {id:'semi2',categoryId:'c',round:'semiFinal',team1Id:'t2',team2Id:'t3',status:'pending',score1:null,score2:null,court:2,sessionNumber:2}
+  ]}};
+  let view; liveScoresChannel.clear();
+  try {
+    act(()=>{view=TestRenderer.create(h(FinalsDesk,{state,readyCourts:[1],toggleReady:()=>{}}));});
+    const cards=()=>view.root.findAllByType('article');
+    assert.equal(cards().length,10);
+    const untouched=cards()[1].props;
+    act(()=>{liveScoresChannel.receive({court:1,categoryId:'c',matchId:'semi',team1Name:'A',team2Name:'B',score1:7,score2:4});});
+    assert.match(cards()[0].findAllByType('p').map(p=>p.children.filter(child=>typeof child==='string').join('')).join(' '),/7 : 4/);
+    assert.equal(cards()[1].props,untouched);
+    assert.equal(state.finalMatches.c[0].score1,null);
+    act(()=>{liveScoresChannel.receive({court:1,categoryId:'other',matchId:'semi',team1Name:'A',team2Name:'B',score1:9,score2:8});});
+    assert.doesNotMatch(cards()[0].findAllByType('p').map(p=>p.children.filter(child=>typeof child==='string').join('')).join(' '),/9 : 8/);
+  } finally { if(view) act(()=>view.unmount()); liveScoresChannel.clear(); }
 });

@@ -1,5 +1,11 @@
 # Gestion Tournois SRC — Reprise de travail
 
+## Branche de référence
+
+- `main` est la seule branche de référence pour SRC. Commencer toute intervention depuis son dernier commit ; une branche temporaire part de `main` et doit y être intégrée après les contrôles et l'autorisation applicable. Ne jamais continuer sur une ancienne branche par défaut.
+- Les branches `optimisation-calendrier`, `codex/fix-core-reliability` et `sauvegarde-calendrier-2026-11-30` sont des références historiques conservées jusqu'à décision du créateur, pas des branches de développement. Vérifier l'ascendance et les différences avant tout nettoyage ; ne pas supprimer une branche sans accord.
+- `MISSION-SRC.md` porte l'état des chantiers et de la recette ; consulter la consolidation du 26 décembre 2026 pour les arbitrages entre versions.
+
 ## Lire juste ce qui est utile
 
 - Identifier le besoin, la branche et les fichiers concernés avant de charger le contexte. `package.json` donne la version et les commandes actuelles ; le code et les tests priment sur les anciens descriptions et numéros de lignes.
